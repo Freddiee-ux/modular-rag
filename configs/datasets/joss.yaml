@@ -1,0 +1,21 @@
+dataset:
+  id: joss
+  name: Journal of Open Source Software
+  adapter: joss
+
+source:
+  type: local
+  path: data/sources/joss
+  recursive: true
+
+ingestion:
+  allowed_extensions:
+    - .pdf
+    - .txt
+
+  hash_algorithm: sha256
+  detect_changes: true
+  detect_deletions: true
+
+storage:
+  raw_path: data/raw/joss

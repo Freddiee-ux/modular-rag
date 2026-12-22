@@ -1,0 +1,21 @@
+dataset:
+  id: generic
+  name: General Documents
+  adapter: generic
+
+source:
+  type: local
+  path: data/sources/generic
+  recursive: true
+
+ingestion:
+  allowed_extensions:
+    - .pdf
+    - .txt
+
+  hash_algorithm: sha256
+  detect_changes: true
+  detect_deletions: true
+
+storage:
+  raw_path: data/raw/generic

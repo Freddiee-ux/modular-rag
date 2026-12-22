@@ -1,0 +1,49 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Local environment files (preserve .env.example)
+.env
+.env.*
+!.env.example
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Test, coverage, and linter caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Log files
+*.log
+logs/
+
+# Dataset source files and managed raw files (preserve directory structure via .gitkeep)
+data/sources/**
+!data/sources/
+!data/sources/**/
+!data/sources/**/.gitkeep
+
+data/raw/**
+!data/raw/
+!data/raw/**/
+!data/raw/**/.gitkeep
