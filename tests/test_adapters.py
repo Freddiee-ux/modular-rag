@@ -12,7 +12,6 @@ from rag.core.config import load_dataset_config
 from rag.ingestion.adapters import (
     BaseAdapter,
     GenericAdapter,
-    JOSSAdapter,
     get_adapter,
 )
 
@@ -29,7 +28,7 @@ def test_concrete_adapters_implement_base_contract(project_root: Path) -> None:
     joss_cfg = load_dataset_config(project_root / "configs" / "datasets" / "joss.yaml")
 
     generic_adapter = GenericAdapter(generic_cfg)
-    joss_adapter = JOSSAdapter(joss_cfg)
+    joss_adapter = GenericAdapter(joss_cfg)
 
     assert isinstance(generic_adapter, BaseAdapter)
     assert isinstance(joss_adapter, BaseAdapter)
@@ -80,7 +79,7 @@ def test_adapter_factory_selects_expected_adapter(project_root: Path) -> None:
     joss_cfg = load_dataset_config(project_root / "configs" / "datasets" / "joss.yaml")
 
     assert isinstance(get_adapter(generic_cfg), GenericAdapter)
-    assert isinstance(get_adapter(joss_cfg), JOSSAdapter)
+    assert isinstance(get_adapter(joss_cfg), GenericAdapter)
 
 
 def test_unsupported_adapter_raises_clear_error(write_yaml: Callable[[str, Any], Path]) -> None:

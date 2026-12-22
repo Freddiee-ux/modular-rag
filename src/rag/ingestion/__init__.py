@@ -4,7 +4,6 @@ from rag.ingestion.adapters import (
     ADAPTER_REGISTRY,
     BaseAdapter,
     GenericAdapter,
-    JOSSAdapter,
     get_adapter,
 )
 from rag.ingestion.discovery import discover_local_files
@@ -33,7 +32,6 @@ __all__ = [
     "IngestionRepository",
     "IngestionResult",
     "IngestionRunStatus",
-    "JOSSAdapter",
     "LocalRawStorage",
     "SourceDocument",
     "calculate_file_hash",

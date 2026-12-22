@@ -5,11 +5,9 @@ from __future__ import annotations
 from rag.core.config import DatasetPipelineConfig
 from rag.ingestion.adapters.base import BaseAdapter
 from rag.ingestion.adapters.generic import GenericAdapter
-from rag.ingestion.adapters.joss import JOSSAdapter
 
 ADAPTER_REGISTRY: dict[str, type[BaseAdapter]] = {
     "generic": GenericAdapter,
-    "joss": JOSSAdapter,
 }
 
 
@@ -39,6 +37,5 @@ __all__ = [
     "ADAPTER_REGISTRY",
     "BaseAdapter",
     "GenericAdapter",
-    "JOSSAdapter",
     "get_adapter",
 ]

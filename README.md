@@ -8,7 +8,7 @@ Pondasi codebase untuk sistem **Retrieval-Augmented Generation (RAG)** yang modu
 
 **Modular RAG** dirancang sebagai *modular monolith* berbasis Python dan PostgreSQL agar satu pipeline inti dapat menangani berbagai koleksi dokumen dengan struktur, domain, dan metadata yang berbeda.
 
-Pilot **Dokumentasi dan Tiket JOSS** menggunakan Markdown dan DOCX. Aturan penamaan ekspor berada di `JOSSAdapter`. Koleksi umum menggunakan `GenericAdapter` dengan contoh konfigurasi PDF dan TXT.
+Pilot **Dokumentasi dan Tiket JOSS** menggunakan Markdown dan DOCX, sedangkan koleksi umum menggunakan contoh konfigurasi PDF dan TXT. Keduanya memakai `GenericAdapter` yang sama tanpa aturan khusus dataset.
 
 ---
 
@@ -45,7 +45,7 @@ Pipeline jangka panjang terdiri dari 12 tahap:
 - Manajemen konfigurasi terpisah antara infrastruktur (`Settings`) dan dataset (`DatasetPipelineConfig`).
 - Koneksi SQLAlchemy 2.x sinkron (Psycopg 3), 5 tabel ORM inti, dan migrasi awal Alembic.
 - Kontrak data Pydantic v2 (`SourceDocument`, enum status, `IngestionResult`, `IngestionReport`).
-- Inventaris file lokal, adapter generic dan JOSS, serta validasi file terpisah. Hashing, penyimpanan raw, dan registry masih berupa kerangka.
+- Inventaris file lokal, adapter `GenericAdapter`, serta validasi file terpisah. Hashing, penyimpanan raw, dan registry masih berupa kerangka.
 - CLI dasar berbasis Typer serta automated test suite (unit test & integration test terisolasi).
 
 > Pemindaian dan validasi file tersedia melalui adapter. CLI ingestion, hashing, penyimpanan raw dan pemrosesan hilir belum diimplementasikan. Lihat [M0](docs/milestones/M0.md) dan [M1](docs/milestones/M1.md) untuk cakupan pengujian.
@@ -57,7 +57,7 @@ Pipeline jangka panjang terdiri dari 12 tahap:
 ```mermaid
 flowchart LR
     DS["Data Source (Local Filesystem)"] --> CFG["Configuration Loader (YAML + Pydantic v2)"]
-    CFG --> ADP["Dataset Adapter (GenericAdapter / JOSSAdapter)"]
+    CFG --> ADP["Dataset Adapter (GenericAdapter)"]
     ADP --> DISC["File Discovery"]
     DISC --> VAL["File Validation"]
     VAL --> META["Metadata Extraction"]
@@ -144,8 +144,7 @@ flowchart LR
 │       │   └── adapters/
 │       │       ├── __init__.py
 │       │       ├── base.py
-│       │       ├── generic.py
-│       │       └── joss.py
+│       │       └── generic.py
 │       └── models/
 │           ├── __init__.py
 │           ├── base.py
@@ -163,7 +162,6 @@ flowchart LR
 │   ├── test_database.py
 │   ├── test_discovery.py
 │   ├── test_evaluation_fixtures.py
-│   ├── test_joss_adapter.py
 │   ├── test_schemas.py
 │   └── test_validation.py
 ├── .env.example
@@ -187,7 +185,7 @@ flowchart LR
 | `rag.core.database` | Inisialisasi `Engine` SQLAlchemy 2.x + Psycopg 3, `sessionmaker`, context manager transaksi `session_scope`, serta health check `SELECT 1`. |
 | `rag.models.*` | Definisi 5 tabel ORM (`Dataset`, `Document`, `DocumentVersion`, `IngestionRun`, `IngestionItem`) dengan constraint, relasi, dan indeks tanpa cascade delete destruktif. |
 | `rag.ingestion.schemas` | Kontrak data Pydantic v2 (`SourceDocument`, `IngestionResult`, `IngestionReport`) dan enum (`ChangeType`, `IngestionRunStatus`, `IngestionItemStatus`). |
-| `rag.ingestion.adapters.*` | `get_adapter` memilih `GenericAdapter` atau `JOSSAdapter` sesuai konfigurasi. |
+| `rag.ingestion.adapters.*` | `get_adapter` memilih `GenericAdapter` sesuai konfigurasi dataset. |
 | `rag.ingestion.discovery` | `discover_local_files` memindai direktori secara deterministik sesuai `recursive` dan melewati `.gitkeep`. |
 | `rag.ingestion.validation` | `validate_document` memeriksa ekstensi, akses baca, ukuran, dan metadata file. |
 | `rag.ingestion.hashing` | Skeleton fungsi `calculate_file_hash` untuk streaming SHA-256. |

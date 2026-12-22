@@ -61,7 +61,7 @@ def test_load_valid_joss_config(project_root: Path) -> None:
     assert config.dataset.id == "joss"
     assert config.dataset.name == "Dokumentasi dan Tiket JOSS"
     assert config.ingestion.allowed_extensions == [".md", ".docx"]
-    assert config.dataset.adapter == "joss"
+    assert config.dataset.adapter == "generic"
     assert config.source.path == (project_root / "data" / "sources" / "joss").resolve()
     assert config.storage.raw_path == (project_root / "data" / "raw" / "joss").resolve()
 
