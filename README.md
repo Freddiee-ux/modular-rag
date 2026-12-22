@@ -1,73 +1,38 @@
 # Modular RAG
 
-Pondasi codebase untuk sistem **Retrieval-Augmented Generation (RAG)** yang modular, dapat digunakan ulang lintas dataset (*dataset-agnostic*), terstruktur, dan dapat diaudit.
+Satu instalasi melayani satu aplikasi. Aplikasi dapat memiliki beberapa dataset, misalnya panduan dan FAQ. Aplikasi lain menggunakan kode yang sama dengan konfigurasi, folder data dan database sendiri.
 
----
+## 1. Cara kerja yang dituju
 
-## 1. Ringkasan Proyek
+Pilih dataset lalu impor satu file atau sinkronkan satu folder. Sistem menyimpan file lokal per versi dan mencatat identitasnya di PostgreSQL. Semua format melewati `parse_document()` dengan satu alat pembaca yang sama. Alatnya belum dipilih. Setelah teks dibagi menjadi potongan, pgvector menyimpan vektor di `chunks.embedding`. R1 mencari bukti di satu dataset yang dipilih per pertanyaan.
 
-**Modular RAG** dirancang sebagai *modular monolith* berbasis Python dan PostgreSQL agar satu pipeline inti dapat menangani berbagai koleksi dokumen dengan struktur, domain, dan metadata yang berbeda.
+## 2. Menambahkan dataset
 
-Pilot **Dokumentasi dan Tiket JOSS** menggunakan Markdown dan DOCX, sedangkan koleksi umum menggunakan contoh konfigurasi PDF dan TXT. Keduanya memakai `GenericAdapter` yang sama tanpa aturan khusus dataset.
-
----
-
-## 2. Tujuan Proyek
-
-- **Reusabilitas lintas dataset**: Memisahkan konfigurasi dataset dan adapter dari alur ingestion inti.
-- **Reproduksibilitas**: Mencatat konfigurasi (*config snapshot*), versi dokumen, dan hash isi pada setiap eksekusi.
-- **Ketertelusuran (*traceability*)**: Setiap dokumen dan versinya memiliki identitas persisten serta jejak hasil per eksekusi ingestion.
-- **Maintainability & Testability**: Kontrak data eksplisit menggunakan Pydantic v2, batas modul yang tegas, dan pengujian unit yang berjalan tanpa ketergantungan database.
-- **Infrastruktur minimal**: Hanya menggunakan filesystem lokal dan PostgreSQL 16 pada tahap pondasi tanpa layanan eksternal yang tidak diperlukan.
+Berikan ID, nama, lokasi sumber, lokasi penyimpanan dan format yang diizinkan. Tidak perlu modul Python per dataset. JOSS hanya digunakan untuk pengujian. Lihat [PRD](PRD.md), [kriteria penerimaan](Functional-Requirements.md), [rencana implementasi](IMPLEMENTATION-PLAN.md), [M0](docs/milestones/M0.md) dan [M1](docs/milestones/M1.md).
 
 ---
 
 ## 3. Cakupan Implementasi Saat Ini
 
-Pipeline jangka panjang terdiri dari 12 tahap:
+Kode M1 dapat mendata dan memvalidasi file. CLI `ingest` masih berhenti setelah validasi. Penyimpanan berversi, parsing, embedding, pencarian dan jawaban belum tersedia.
 
-1. Data Source
-2. Dataset Adapter
-3. Document Ingestion
-4. Document Registry
-5. Document Parsing *(tahap mendatang)*
-6. Document Preprocessing *(tahap mendatang)*
-7. Document Chunking *(tahap mendatang)*
-8. Embedding *(tahap mendatang)*
-9. Indexing *(tahap mendatang)*
-10. Retrieval *(tahap mendatang)*
-11. Generation *(tahap mendatang)*
-12. Evaluation *(tahap mendatang)*
-
-**Fase saat ini** berfokus sepenuhnya pada **pondasi tahap 1–4** (FR-01 & FR-02):
-- Setup proyek Python 3.12 dengan `uv` dan `src`-layout.
-- Infrastruktur PostgreSQL 16 melalui Docker Compose.
-- Manajemen konfigurasi terpisah antara infrastruktur (`Settings`) dan dataset (`DatasetPipelineConfig`).
-- Koneksi SQLAlchemy 2.x sinkron (Psycopg 3), 5 tabel ORM inti, dan migrasi awal Alembic.
-- Kontrak data Pydantic v2 (`SourceDocument`, enum status, `IngestionResult`, `IngestionReport`).
-- Inventaris file lokal, adapter `GenericAdapter`, serta validasi file terpisah. Hashing, penyimpanan raw, dan registry masih berupa kerangka.
-- CLI dasar berbasis Typer serta automated test suite (unit test & integration test terisolasi).
-
-> Pemindaian dan validasi file tersedia melalui adapter. CLI ingestion, hashing, penyimpanan raw dan pemrosesan hilir belum diimplementasikan. Lihat [M0](docs/milestones/M0.md) dan [M1](docs/milestones/M1.md) untuk cakupan pengujian.
+**Perbedaan kode dengan target.** Versi ini masih mewajibkan `dataset.adapter` dan menyimpan kolom `datasets.adapter`. Gunakan `generic` untuk menjalankan pemeriksaan umum sekarang. Contoh `joss.yaml` lama memilih pemetaan khusus ekspor. Penghapusan pilihan itu, migrasi dan uji ulang dicatat di rencana implementasi. Revisi dokumen tidak mengubah perilaku program.
 
 ---
 
 ## 4. Arsitektur Tingkat Tinggi
 
+Alur target untuk setiap dataset.
+
 ```mermaid
-flowchart LR
-    DS["Data Source (Local Filesystem)"] --> CFG["Configuration Loader (YAML + Pydantic v2)"]
-    CFG --> ADP["Dataset Adapter (GenericAdapter)"]
-    ADP --> DISC["File Discovery"]
-    DISC --> VAL["File Validation"]
-    VAL --> META["Metadata Extraction"]
-    META --> ID["Document Identification"]
-    ID --> HASH["Content Hashing (SHA-256)"]
-    HASH --> CHG["Change Detection"]
-    CHG --> RAW["Local Raw Storage (Immutable Versions)"]
-    CHG --> REG["Document Registry (PostgreSQL 16)"]
-    RAW --> REG
-    REG --> REP["Ingestion Report"]
+flowchart TD
+    A[Impor satu file] --> C[Validasi dan hash]
+    B[Sinkronisasi folder] --> D[Inventaris file]
+    D --> C
+    C --> E[Salinan lokal berversi]
+    C --> F[Catatan PostgreSQL]
+    E --> G[Ekstraksi dan pemotongan teks]
+    G --> H[BM25 dan pgvector]
 ```
 
 ### Tanggung Jawab Penyimpanan
@@ -144,7 +109,8 @@ flowchart LR
 │       │   └── adapters/
 │       │       ├── __init__.py
 │       │       ├── base.py
-│       │       └── generic.py
+│       │       ├── generic.py
+│       │       └── joss.py
 │       └── models/
 │           ├── __init__.py
 │           ├── base.py
@@ -162,6 +128,7 @@ flowchart LR
 │   ├── test_database.py
 │   ├── test_discovery.py
 │   ├── test_evaluation_fixtures.py
+│   ├── test_joss_adapter.py
 │   ├── test_schemas.py
 │   └── test_validation.py
 ├── .env.example
@@ -185,7 +152,7 @@ flowchart LR
 | `rag.core.database` | Inisialisasi `Engine` SQLAlchemy 2.x + Psycopg 3, `sessionmaker`, context manager transaksi `session_scope`, serta health check `SELECT 1`. |
 | `rag.models.*` | Definisi 5 tabel ORM (`Dataset`, `Document`, `DocumentVersion`, `IngestionRun`, `IngestionItem`) dengan constraint, relasi, dan indeks tanpa cascade delete destruktif. |
 | `rag.ingestion.schemas` | Kontrak data Pydantic v2 (`SourceDocument`, `IngestionResult`, `IngestionReport`) dan enum (`ChangeType`, `IngestionRunStatus`, `IngestionItemStatus`). |
-| `rag.ingestion.adapters.*` | `get_adapter` memilih `GenericAdapter` sesuai konfigurasi dataset. |
+| `rag.ingestion.adapters.*` | Mekanisme lama untuk memilih pembaca. Targetnya satu fungsi inventaris lokal untuk semua dataset. |
 | `rag.ingestion.discovery` | `discover_local_files` memindai direktori secara deterministik sesuai `recursive` dan melewati `.gitkeep`. |
 | `rag.ingestion.validation` | `validate_document` memeriksa ekstensi, akses baca, ukuran, dan metadata file. |
 | `rag.ingestion.hashing` | Skeleton fungsi `calculate_file_hash` untuk streaming SHA-256. |
@@ -296,17 +263,11 @@ uv run alembic current
 Konfigurasi setiap dataset didefinisikan dalam file YAML terpisah di `configs/datasets/`:
 
 - `configs/datasets/generic.yaml` — contoh konfigurasi untuk koleksi dokumen umum (`adapter: generic`).
-- `configs/datasets/joss.yaml` — dokumentasi dan tiket JOSS (`.md`, `.docx`).
+- `configs/datasets/joss.yaml` — konfigurasi pengujian historis. Untuk menguji data Markdown dan DOCX melalui jalur umum saat ini, gunakan salinan konfigurasi dengan `adapter: generic` dan pertahankan ekstensi yang sesuai.
 
 Gunakan `get_adapter(config).discover()` untuk memperoleh inventaris lengkap, termasuk file kosong dan format yang tidak didukung. Identitas sumber adalah pasangan `dataset_id` dan `source_id` (path relatif dengan pemisah `/`). Panggil `validate_document(document, config.ingestion.allowed_extensions)` untuk setiap kandidat. Kegagalan pemindaian direktori berarti inventaris belum lengkap. Jangan menyimpulkan bahwa file yang belum terlihat telah dihapus.
 
-Adapter JOSS mengisi `product` dari folder pertama dan `document_type` dari pola berikut. Jalur lain tetap terdaftar tanpa klasifikasi JOSS.
-
-| Pola | Jenis | Metadata tambahan |
-| --- | --- | --- |
-| `<produk>/tickets/<angka>.md` | `ticket` | `ticket_code` berupa teks agar nol awal tetap tersimpan |
-| `<produk>/index.md` | `index` | — |
-| `<produk>/<nama>.docx` | `manual` | — |
+Kontrak target tidak membutuhkan kolom `adapter` di YAML. Contoh di bawah tetap memuatnya agar sesuai dengan program M1.
 
 Validasi konfigurasi hanya memeriksa struktur dan aturan konfigurasi. Pemeriksaan file ini belum mencakup parsing atau penyimpanan.
 
@@ -342,7 +303,7 @@ Aturan validasi utama:
 - Ekstensi file otomatis dinormalisasi ke huruf kecil dengan awalan titik (misalnya `PDF` menjadi `.pdf`).
 - Path relatif diselesaikan secara konsisten terhadap root repositori.
 - Direktori `source.path` dan `storage.raw_path` tidak boleh identik maupun saling bersarang (*overlapping*).
-- Menambahkan dataset baru yang memakai adapter yang sudah ada cukup dengan menambahkan file YAML baru.
+- Kode M1 memerlukan nilai adapter terdaftar. Gunakan satu konfigurasi untuk setiap kumpulan dokumen yang dikelola terpisah.
 
 ---
 
@@ -482,7 +443,7 @@ Aturan bisnis berikut menjadi acuan implementasi ingestion pada tahap berikutnya
 1. **Identitas Dokumen**:
    - Unik dalam satu dataset melalui pasangan `(dataset_id, source_id)`.
    - `document_id` tetap stabil ketika isi dokumen berubah; `version_id` mengidentifikasi satu versi spesifik; `content_hash` mengidentifikasi isi file.
-   - Perubahan nama atau pemindahan path file dianggap sebagai identitas sumber baru kecuali adapter menyediakan identifier stabil independen.
+   - Pemindahan path lokal menghasilkan identitas sumber baru. Hanya sinkronisasi lengkap yang boleh menandai sumber sebelumnya hilang.
 2. **Change Detection**:
    - `NEW`: Identitas sumber belum ada -> buat `Document` dan versi `1`.
    - `UNCHANGED`: Identitas ada dan `content_hash` sama dengan versi terakhir -> tidak membuat versi baru.
@@ -550,7 +511,7 @@ uv run ruff format --check .
 | Kontrak Data (`rag.ingestion.schemas`) | **Implemented** | Pydantic v2 models & enums lengkap |
 | CLI (`rag.cli`) | **Implemented** | `validate-config`, `db-check`, dan placeholder `ingest` |
 | Automated Tests (`tests/`) | **Implemented** | Unit tests + isolated PostgreSQL integration tests |
-| Adapter, discovery, validation | **Implemented** | Inventaris lokal dan validasi per file untuk generic dan JOSS |
+| Inventaris dan validasi | **Tersedia** | Jalur umum tanpa pemilihan adapter masih perlu diterapkan dan diuji ulang |
 | Hashing | **Skeleton** | Belum diimplementasikan |
 | Raw Storage (`LocalRawStorage`) | **Skeleton** | Signature & konvensi path siap; melempar `NotImplementedError` |
 | Repository (`IngestionRepository`) & Pipeline (`IngestionPipeline`) | **Skeleton** | Signature & constructor injection siap; melempar `NotImplementedError` |
@@ -560,9 +521,7 @@ uv run ruff format --check .
 
 ## 19. Rencana Implementasi Berikutnya
 
-Implementasi tahap selanjutnya dilakukan secara inkremental per komponen beserta unit/integration test masing-masing:
+Selaraskan inventaris M1 dengan [rencana implementasi](IMPLEMENTATION-PLAN.md). M2 menyediakan dua operasi yang berbagi validasi, hashing, penyimpanan dan pencatatan.
 
-1. **Streaming Hashing** — Implementasi `calculate_file_hash` beserta unit test.
-2. **Managed Raw Storage**: Implementasi `LocalRawStorage` dengan penulisan atomik/verifikasi hash dan pembersihan file parsial.
-3. **Document Registry Repository**: Implementasi seluruh metode SQLAlchemy pada `IngestionRepository` dengan uji integrasi PostgreSQL.
-4. **Ingestion Pipeline & CLI `ingest`**: Menghubungkan seluruh komponen pada `IngestionPipeline.run()` termasuk aturan change detection, deletion safety, dan laporan `IngestionReport`.
+- `ingest_file(dataset_id, path)` memproses satu file tanpa menonaktifkan sumber lain.
+- `sync_folder(dataset_id)` memeriksa seluruh sumber dataset dan hanya merekonsiliasi penghapusan setelah pemindaian lengkap.

@@ -1,19 +1,20 @@
 # Rincian kebutuhan fungsional Modular RAG
-**Lampiran PRD v0.1 · R1 Retrieval MVP · Draf untuk review**
 
-Sembilan kebutuhan utama mengikuti bagian 4 PRD. Rincian, aturan penanganan kesalahan, dan contoh uji di bawah merupakan usulan untuk ditinjau. Seluruh contoh bersifat ilustratif. Belum ada hasil benchmark.
+**[PRD v0.3](PRD.md) · R1 Retrieval MVP · Kriteria penerimaan**
+
+Satu deployment melayani satu aplikasi. Setiap dataset mengelompokkan dokumen dalam aplikasi itu. Satu pipeline membaca semua dataset dengan aturan yang sama. JOSS hanya digunakan sebagai data uji. Bagian ini menetapkan target produk. Status implementasi tercatat di [README](README.md).
 
 **Cara membaca.** FR-01 hingga FR-05 menyiapkan bukti. FR-06 mencarinya. FR-07 dan FR-08 mengukur dan menjelaskan hasil. FR-09 memeriksa apakah koleksi lain dapat menggunakan alur yang sama. Evaluator FR-07 perlu disiapkan sejak awal dengan data uji buatan.
 
-## FR-01 — Memuat dataset melalui konfigurasi dan adapter
+## FR-01 — Mendata file dalam dataset
 
-Operator memilih koleksi, lokasi, adapter, dan format. Sistem menghasilkan daftar input untuk satu proses ingestion.
+Operator memilih dataset dan satu file atau folder sumber. Untuk format yang didukung, menambah dataset cukup dengan konfigurasi.
 
 | ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
 |---|---|---|---|
-| FR-01.1 | Validasi konfigurasi | Periksa ID koleksi, direktori, dan adapter sebelum membaca dokumen. | Lokasi tidak dapat diakses menghentikan proses dengan alasan yang jelas. Indeks aktif tetap tersedia. |
-| FR-01.2 | Inventarisasi | Daftar semua file dalam cakupan dan catat format serta lokasi relatif. | PDF digital dan TXT terdaftar. File lain dalam cakupan dilaporkan sebagai tidak didukung. |
-| FR-01.3 | Pemetaan metadata | Adapter generik mengisi atribut umum. Adapter JOSS dapat menambahkan DOI atau nama jurnal. | Dokumen tanpa atribut akademik tetap dapat diproses. |
+| FR-01.1 | Validasi konfigurasi | Periksa ID dataset, format, dan lokasi. Saat pemindaian, cek akses dan cegah folder raw masuk ke sumber dataset mana pun. | Konfigurasi tanpa pilihan adapter diterima. Folder yang tidak dapat dipindai membatalkan sinkronisasi. Indeks aktif tetap tersedia. |
+| FR-01.2 | Inventaris | Daftar file secara terurut dan catat lokasi relatifnya. Format awal meliputi PDF, DOCX, Markdown dan TXT. | File kosong dan format yang ditolak tetap terdaftar dengan alasan penolakan. Pemindaian ulang memberi urutan sama. |
+| FR-01.3 | Metadata umum | Catat dataset_id, source_id, nama, lokasi, ekstensi dan ukuran. Metadata tambahan bersifat opsional. | Salinan file yang sama di dua dataset menghasilkan atribut file yang sama. Mengganti nama dataset tidak mengubah pembaca, jenis dokumen, atau aturan validasi. |
 | FR-01.4 | Isolasi koleksi | Gunakan ID dataset bersama identitas sumber dalam setiap hasil. | Dua koleksi dengan nama file identik tetap memiliki sumber terpisah. |
 
 ## FR-02 — Mengelola identitas dan versi dokumen
@@ -25,18 +26,20 @@ Operator menjalankan ingestion ulang. Sistem membandingkan daftar input dengan v
 | FR-02.1 | Identitas stabil | Gunakan ID sumber jika tersedia. Jika tidak, usulannya memakai lokasi relatif dalam dataset. Hash isi menandai perubahan. | Dua file berbeda dengan isi sama tetap dapat ditelusuri. Keduanya ditandai sebagai calon duplikat. |
 | FR-02.2 | Input tetap | Gunakan kembali hasil yang versi input dan konfigurasinya cocok. | Dua eksekusi identik menghasilkan jumlah dokumen dan chunk aktif yang sama. |
 | FR-02.3 | Revisi | Pertahankan ID logis saat isi di lokasi yang sama berubah. Beri versi baru dan bangun ulang hasil turunannya. | Setelah aktivasi, pencarian hanya menemukan versi baru. Laporan lama masih merujuk versi sebelumnya. |
-| FR-02.4 | Penghapusan dan kegagalan | Tentukan penghapusan hanya dari inventaris lengkap. Aktifkan indeks baru setelah pemeriksaan selesai. | File yang dihapus hilang dari indeks baru. Jika pembacaan direktori gagal, sistem tidak menganggap semua file sudah dihapus. |
+| FR-02.4 | Sinkronisasi folder | Tandai dokumen hilang hanya setelah inventaris lengkap untuk dataset dan cakupan yang sama. Pertahankan versi lama hingga penggantinya siap. | Pemindaian terputus atau file gagal validasi tidak memicu penghapusan keliru. |
+| FR-02.5 | Impor satu file | Gunakan proses validasi, hashing dan penyimpanan yang sama untuk file tunggal dan setiap file dalam folder. | Impor satu file tidak menonaktifkan file lain. Catatan eksekusi, dokumen dan versi harus sesuai satu sama lain. |
 
-## FR-03 — Membandingkan parser
+## FR-03 — Membaca semua format dengan satu alat
 
-Evaluator memilih sampel PDF dan bukti acuan di dokumen asli. Sistem menghasilkan dua hasil ekstraksi yang dapat diperiksa berdampingan.
+PDF, DOCX, Markdown dan TXT melewati fungsi `parse_document()` yang sama. Alat pembaca belum dipilih. Ukur hasilnya terhadap dokumen asli dan catat keterbatasan per format.
 
 | ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
 |---|---|---|---|
-| FR-03.1 | Kontrol sampel | Jalankan PyMuPDF dan Docling pada daftar versi file yang identik. | Setiap dokumen mempunyai status untuk kedua parser, termasuk saat salah satunya gagal. |
+| FR-03.1 | Satu alat pembaca | Proses satu sampel berizin dari setiap format dengan alat dan versi yang sama. | Catatan pengujian menunjukkan alat yang sama pada keempat format. Format yang belum tersedia atau gagal dibaca dilaporkan dan belum dinyatakan lulus. |
 | FR-03.2 | Struktur hasil | Pertahankan teks asli hasil ekstraksi, halaman, posisi atau urutan blok, dan jenis elemen yang tersedia. | Pada PDF dua kolom, evaluator dapat memeriksa apakah paragraf dibaca berurutan. |
-| FR-03.3 | Kelengkapan bukti | Cocokkan kutipan acuan dengan hasil masing-masing parser. Tandai kecocokan meragukan untuk tinjauan manual. | Jika angka pada tabel hilang tetapi parser selesai, status eksekusi sukses tetap disertai catatan bukti hilang. |
-| FR-03.4 | Perbandingan biaya dan kegagalan | Catat waktu per file, halaman kosong, dan alasan gagal. Jangan mengganti parser diam-diam. | PDF hasil pindai tanpa lapisan teks ditandai untuk ditinjau. Dokumen lain tetap diproses. |
+| FR-03.3 | Kelengkapan bukti | Cocokkan kutipan acuan dengan hasil ekstraksi. Tandai kecocokan meragukan untuk tinjauan manual. | Jika angka pada tabel hilang tetapi parser selesai, status eksekusi sukses tetap disertai catatan bukti hilang. |
+| FR-03.4 | Kegagalan | Catat waktu per file, bagian kosong dan alasan gagal. Jangan beralih ke alat lain secara otomatis. | Jika sebuah file tidak dapat dibaca, laporkan kegagalan dan lanjutkan ke file berikutnya. |
+| FR-03.5 | Informasi visual | Periksa apakah informasi acuan pada gambar atau tangkapan layar muncul dalam hasil pembacaan. | Jika informasi tidak terbaca, catat lokasi dan keterbatasannya. Jangan membuat jawaban dari bukti yang hilang. |
 
 ## FR-04 — Menormalisasi dan memvalidasi
 
@@ -70,6 +73,7 @@ Evaluator menjalankan pertanyaan tunggal atau sekumpulan pertanyaan pada indeks 
 | FR-06.2 | Pencarian independen | Izinkan BM25 tanpa model embedding dan dense tanpa indeks BM25. Cocokkan model query dengan versi model indeks. | BM25 tetap berfungsi ketika model dense tidak tersedia. Indeks dense yang tidak kompatibel ditolak dengan alasan. |
 | FR-06.3 | Penyajian hasil | Tampilkan ID pertanyaan, metode, peringkat, skor asli, teks, sumber, versi, dan durasi. Tetapkan urutan stabil untuk skor seri. | Jika K lebih besar dari jumlah kandidat, kembalikan kandidat yang tersedia tanpa menggandakan hasil. |
 | FR-06.4 | Kondisi kosong | Bedakan input tidak valid, indeks tidak tersedia, dan pencarian sah tanpa kandidat. | Query kosong ditolak. Hasil kosong yang sah tercatat sebagai nol kandidat. Skor mentah antar-metode tidak dibandingkan langsung. |
+| FR-06.5 | Cakupan pencarian | R1 menerima satu dataset per pencarian. Terapkan cakupan yang sama pada BM25, pgvector, hasil dan sitasi. | Jika teks dan nama file identik di A dan B, pencarian A hanya mengembalikan sumber A. ID tidak dikenal ditolak tanpa memperluas pencarian. |
 
 ## FR-07 — Mengukur hasil terhadap bukti acuan
 
@@ -89,20 +93,20 @@ Peneliti memilih dua ID eksperimen. Sistem membaca hasil tersimpan dan menunjukk
 | ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
 |---|---|---|---|
 | FR-08.1 | Identitas eksperimen | Simpan snapshot corpus, versi anotasi, parameter, model, versi kode, perangkat, status, dan hasil per query. | Eksperimen lama masih dapat dibuka setelah konfigurasi default berubah. |
-| FR-08.2 | Kelayakan perbandingan | Periksa kesamaan corpus, query, anotasi, dan definisi metrik. Tampilkan variabel yang sengaja diubah. | Dua parser dengan input sama dapat dibandingkan. Jika corpus berubah, laporan memberi peringatan dan tidak mengaitkan selisih hanya pada parser. |
+| FR-08.2 | Kelayakan perbandingan | Periksa kesamaan corpus, query, anotasi, dan definisi metrik. Tampilkan variabel yang sengaja diubah. | Dua strategi chunking dapat dibandingkan pada teks hasil ekstraksi yang sama. Jika corpus berubah, laporan memperingatkan bahwa hasil tidak setara. |
 | FR-08.3 | Analisis perubahan | Tampilkan nilai awal, nilai baru, selisih, dan daftar pertanyaan yang membaik, tetap, atau memburuk untuk metrik terpilih. | Evaluator dapat membuka peringkat dan kutipan dua run tanpa memuat model. Pertanyaan yang hilang ditandai terpisah. |
 | FR-08.4 | Biaya dan kelengkapan | Laporkan latency p50/p95, waktu indexing, ukuran indeks, penggunaan memori dan jumlah gagal bila tersedia. | Run terputus tidak diberi label lengkap. Pengukuran yang tidak tersedia ditulis sebagai tidak diukur. |
 
-## FR-09 — Menguji penggunaan ulang di luar JOSS
+## FR-09 — Menguji pipeline yang sama pada dua dataset
 
-Operator memakai adapter generik untuk koleksi kecil kedua yang formatnya sudah didukung. Evaluator memeriksa jalur lengkap dan mengulang uji JOSS.
+Evaluator menyiapkan dataset A dan B yang berbeda struktur foldernya. Salah satunya dapat berupa data uji JOSS.
 
 | ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
 |---|---|---|---|
-| FR-09.1 | Pilih koleksi pembanding | Gunakan dokumen nonakademik tanpa DOI atau metadata jurnal. Siapkan pertanyaan dengan kutipan yang diketahui. | Satu panduan dengan kode unik dapat digunakan untuk memeriksa pelacakan sumber. |
-| FR-09.2 | Bekukan komponen | Ganti hanya identitas dataset, lokasi, mapping masukan, dan acuan. Catat setiap perubahan lain. | Koleksi kedua dapat diproses hingga pencarian dengan versi kode inti yang sama. |
-| FR-09.3 | Periksa hasil dan isolasi | Jalankan kedua metode pada koleksi kedua. Periksa sumber dan posisi bukti acuan. | Query koleksi B tidak menampilkan dokumen JOSS. Kegagalan menemukan bukti dicatat terpisah dari kegagalan menjalankan pipeline. |
-| FR-09.4 | Regresi | Jalankan kembali kasus JOSS dengan snapshot dan konfigurasi semula. | Tidak ada sumber B pada hasil JOSS. Selisih hasil dijelaskan sebelum uji kompatibilitas ditutup. |
+| FR-09.1 | Dataset pembanding | Siapkan file dengan format yang didukung dan pertanyaan dengan kutipan acuan. | Satu panduan dengan kode unik dapat digunakan untuk memeriksa pelacakan sumber. |
+| FR-09.2 | Uji tanpa perubahan kode | Ubah hanya konfigurasi sumber, identitas dataset dan data acuan. Ulangi dengan ID dataset lain. | Kedua dataset melewati fungsi yang sama tanpa modul khusus atau ketergantungan pada nama dataset. |
+| FR-09.3 | Isolasi | Jalankan kedua metode pada B. Periksa sumber dan posisi bukti acuan. | Hasil B tidak memuat sumber A. Bedakan hasil kosong dari kegagalan pencarian. |
+| FR-09.4 | Regresi | Ulangi A dengan konfigurasi dan snapshot semula setelah B diproses. | Tidak ada sumber B pada hasil A. Selisih hasil dijelaskan sebelum uji ditutup. |
 
 ## Contoh uji lintas modul
 
@@ -125,4 +129,3 @@ MRR@10 adalah rata-rata reciprocal rank seluruh pertanyaan yang dapat dijawab. J
 2. **Bukti terpecah.** Sepakati aturan penggabungan rentang dan pemeriksaan manual untuk tabel, parafrasa, atau hasil ekstraksi yang ambigu.
 3. **Dataset kedua.** Pilih format dan bahasa yang relevan dengan penggunaan akhir. Uji R1 hanya memeriksa kompatibilitas teknis. Penilaian kualitas lintas domain tetap di R3.
 4. **Kelulusan.** Laporkan terpisah kelulusan fungsi, pencapaian ambang kualitas, serta batas validasi. Ambang awal dalam PRD masih perlu dikalibrasi pada data pengembangan.
-

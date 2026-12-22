@@ -1,32 +1,51 @@
 # Modular RAG — dari sumber dokumen sampai jawaban bersitasi
 
-**Product Requirements Document · v0.2 · 22 Desember 2026 · Draf untuk tinjauan produk dan engineering**
+**Product Requirements Document · v0.3 · 22 Desember 2026**
 
 | Keputusan | Isi |
 |---|---|
-| Produk | Pipeline Python modular yang mengubah koleksi dokumen menjadi jawaban yang dapat diperiksa hingga ke kutipan asli |
+| Produk | Satu pipeline RAG untuk berbagai aplikasi. Satu deployment melayani satu aplikasi dengan satu atau beberapa dataset. |
 | Pengguna awal | Operator data, pengembang RAG, evaluator, dan pengguna yang memeriksa jawaban |
 | Batas dokumen | Satu pertanyaan sampai satu jawaban beserta bukti, termasuk pengelolaan perubahan corpus dan evaluasi |
 | Prioritas | R1 membuktikan retrieval. R2 menghasilkan jawaban. R3 menguji perpindahan domain. R4 menyediakan aplikasi |
-| Posisi saat ini | Fondasi FR-01 dan FR-02 tersedia sebagian. Belum ada hasil benchmark atau verifikasi runtime dalam tinjauan ini |
+| Posisi saat ini | Inventaris dan validasi M1 tersedia. Pemilihan adapter lama masih ada di kode. Impor ke penyimpanan dan pencarian vektor belum tersedia. |
 | Keputusan yang perlu ditutup | Dataset kedua, perangkat uji, bahasa wajib, izin pemrosesan eksternal, model, anggaran dan ambang rilis |
 
-**Panduan membaca.** Bagian 1–4 menjelaskan produk dan arsitektur. Bagian 5–8 merinci alur, penyimpanan, dan kontrak jawaban. Bagian 9–12 menetapkan cara menguji dan merilisnya. Lampiran A memuat seluruh rincian FR-01–09 agar dokumen ini dapat dipakai mandiri.
+**Panduan membaca.** Bagian 1–4 menjelaskan produk dan arsitektur. Bagian 5–8 merinci alur, penyimpanan, dan kontrak jawaban. Bagian 9–12 menetapkan cara menguji dan merilisnya. Lampiran A merujuk ke kriteria penerimaan FR-01–09.
 
 ## 1. Masalah, tujuan, dan batas produk
 
-Pada pipeline sebelumnya, ketika jawaban salah, tim sulit membedakan apakah teks hilang saat ekstraksi, bukti tidak ditemukan, atau model mengabaikan konteks. Beberapa tempat penyimpanan juga menyulitkan penelusuran versi. JOSS hanya menjadi koleksi pilot. Tim membutuhkan proses yang tetap dapat dipakai saat domain dan struktur dokumen berubah.
+**Satu deployment, satu aplikasi.** Aplikasi lain menjalankan kode yang sama dengan konfigurasi, direktori data dan database sendiri. Tidak ada layanan SaaS bersama, tabel tenant, atau pemilihan aplikasi saat memproses file.
+
+**Dataset** adalah kumpulan dokumen yang diperbarui atau dicari bersama. Contohnya, satu aplikasi dapat memiliki dataset panduan dan dataset riwayat bantuan. Berbagai format boleh berada dalam satu dataset. ID dataset menentukan cakupan data. JOSS adalah bahan uji, tanpa aturan produksi khusus.
+
+**Satu jalur impor.** Pilih dataset dan file atau folder. Sistem memeriksa file, menyimpan salinan berversi dan mencatat lokasinya. Semua dokumen masuk melalui `parse_document()` dan dibaca oleh satu alat yang sama. Format dipakai untuk validasi dan pelaporan. Pilihan alat masih terbuka. Menambah koleksi dengan format yang didukung cukup lewat konfigurasi. Jangan membuat kelas, tabel, fungsi atau cabang kode berdasarkan nama aplikasi, pola tiket atau nama folder ekspor.
+
+### Istilah dan nama yang digunakan
+
+| Tanggung jawab | Nama target | Arti |
+|---|---|---|
+| Konfigurasi | `config.py`, `load_dataset_config()` | Baca ID, nama, lokasi sumber, lokasi raw dan format yang diizinkan. |
+| Inventaris | `discovery.py`, `discover_local_files()` | Daftar file di folder. File tunggal langsung masuk ke validasi. |
+| Validasi | `validation.py`, `validate_document()` | Periksa atribut file, ukuran dan akses. |
+| Impor | `pipeline.py`, `ingest_file(dataset_id, path)`, `sync_folder(dataset_id)` | Sinkronisasi menjalankan proses impor yang sama untuk setiap file. Hanya sinkronisasi lengkap yang boleh menandai sumber hilang. |
+| Penyimpanan | `storage.py`, `save_document()` | Simpan salinan asli per versi. |
+| Ekstraksi dan pencarian | `parsing.py`, `parse_document()`, `retrieval.py`, `search()` | Baca semua format dengan satu alat dan cari bukti dalam cakupan yang dipilih. |
+
+Nama di atas adalah kontrak rancangan. Kolom dan parameter lama yang masih wajib tercatat di [README](README.md). Tabel dijelaskan di bagian 6.
+
+### Hasil yang diharapkan
 
 **Ukuran keberhasilan produk** adalah kemampuan menjawab pertanyaan dengan bukti yang bisa dibuka, menjelaskan keterbatasan jawaban, serta menemukan tahap pertama yang kehilangan bukti. Tim harus dapat mengulang perbandingan dari konfigurasi dan snapshot yang tercatat.
 
 | Pengguna | Pekerjaan | Kriteria hasil |
 |---|---|---|
 | Operator | Menambah koleksi dan memproses perubahan | Bisa melihat file mana yang diproses, dilewati, gagal, atau dinonaktifkan beserta alasannya |
-| Pengembang | Menukar parser, chunker, retriever, atau model | Dapat menjalankan ulang hanya tahap yang terdampak dan membandingkan hasil |
+| Pengembang | Menguji pembaca dokumen bersama, chunker, retriever, atau model | Dapat menjalankan ulang hanya tahap yang terdampak dan membandingkan hasil |
 | Evaluator | Menandai fakta wajib dan memeriksa regresi | Dapat menelusuri satu fakta dari sumber sampai klaim akhir |
 | Penanya | Mengajukan pertanyaan dalam cakupan koleksi | Mendapat jawaban, bagian yang belum terjawab, dan lokasi sumber yang bisa diperiksa |
 
-**Cakupan awal.** File lokal PDF digital berlapis teks dan TXT. Satu koleksi per permintaan, satu pertanyaan mandiri, antarmuka CLI, dan laporan yang dapat dibaca manusia serta mesin. Bahasa Indonesia dan Inggris diuji terpisah bila tersedia. Pencarian lintas bahasa perlu keputusan tersendiri.
+**Cakupan awal.** PDF digital, DOCX, Markdown dan TXT dari penyimpanan lokal. R1 mengelola banyak dataset dan mencari pada satu dataset yang dipilih secara eksplisit per permintaan. Penggabungan hasil antardataset masih perlu keputusan. Antarmuka awal berupa CLI. Bahasa Indonesia dan Inggris diuji terpisah bila tersedia.
 
 **Di luar R1–R2.** Chat multi-turn, OCR produksi, interpretasi grafik, rekonstruksi tabel kompleks, pencarian web, agent, GraphRAG, fine-tuning, dan UI publik. Dokumen yang memerlukan dukungan ini harus terhitung dalam laporan keterbatasan. Pertanyaan yang memerlukan bukti visual yang belum diproses tidak boleh dijawab dengan tebakan.
 
@@ -36,10 +55,10 @@ Pada pipeline sebelumnya, ketika jawaban salah, tim sulit membedakan apakah teks
 |---|---|---|
 | R1 · Retrieval MVP | Koleksi masuk, bukti ditemukan dengan BM25 dan dense secara terpisah, hasil dapat dibandingkan | FR-01–09 lulus, laporan kualitas dan biaya tersedia, keputusan lanjut R2 dicatat |
 | R2 · Answer generation | Satu pertanyaan menghasilkan jawaban bersitasi atau penjelasan mengapa bukti tidak cukup | FR-10–16 lulus, audit klaim dan evaluasi kasus negatif selesai |
-| R3 · Validasi domain | Konfigurasi dari JOSS diuji pada domain baru serta dataset tujuan ketika tersedia | Ada hasil konfigurasi tetap, hasil adaptasi, biaya perubahan dan regresi JOSS |
+| R3 · Validasi domain | Uji konfigurasi yang sama pada domain baru | Ukur hasil awal, hasil adaptasi dan regresi |
 | R4 · Aplikasi | API dan antarmuka untuk mencari, bertanya, dan membuka sumber | Desain akses pengguna, pembatasan koleksi dan pengujian aplikasi disetujui terpisah |
 
-Uji kecil non-JOSS pada R1 memeriksa kompatibilitas teknis. Uji R3 memakai anotasi independen untuk mengukur kualitas pada domain baru. Integrasi LLM tidak perlu menunggu antarmuka web.
+Uji dua dataset pada R1 memeriksa kompatibilitas teknis. R3 mengukur kualitas lintas domain dengan anotasi independen.
 
 ## 3. Arsitektur dan batas tanggung jawab
 
@@ -47,12 +66,12 @@ Uji kecil non-JOSS pada R1 memeriksa kompatibilitas teknis. Uji R3 memakai anota
 
 ```mermaid
 flowchart TD
-    A["Folder sumber dan YAML"] --> B["Adapter dan inventarisasi"]
+    A["File atau folder dan konfigurasi"] --> B["Inventaris dan metadata umum"]
     B --> C["Validasi file, identitas dan hash"]
     C --> D["Registrasi versi"]
     D --> E[("File raw per versi")]
     D --> F[("Registry PostgreSQL")]
-    E --> G["Parsing per halaman atau blok"]
+    E --> G["Baca dokumen dengan satu alat"]
     F --> G
     G --> H["Normalisasi dan pemeriksaan kualitas"]
     H -->|Lolos| I["Chunk dan pemetaan sumber"]
@@ -105,29 +124,29 @@ Gangguan layanan dan indeks tidak tersedia mengikuti jalur kesalahan teknis. Sta
 | Migrasi | Alembic ≥1.14, <2 | Tercantum. Skema awal lima tabel |
 | Vektor | PostgreSQL + pgvector | Dipilih untuk dense. Belum tersedia pada konfigurasi saat ini. Siapkan extension dan migrasi sebelum mengaktifkan dense |
 | Pengujian | pytest ≥8.3, <9 dan Ruff ≥0.9, <1 | Tercantum. Unit test, integration test, lint dan format |
-| Parsing | TXT dengan Python, pypdf dan PyMuPDF untuk perbandingan PDF | Kandidat. Bandingkan urutan baca, koordinat, cakupan teks, waktu, memori, serta kesesuaian lisensi |
+| Parsing |  | Belum dipilih. Satu alat untuk PDF, DOCX, Markdown dan TXT. Kemampuan membaca gambar masih perlu diuji. |
 | Normalisasi | Python unicodedata dan re, aturan berversi | Kandidat. Pertahankan peta perubahan ke sumber |
 | Chunking | Fixed-token dan recursive, tokenizer sesuai encoder | Strategi R1. Implementasi dan parameter belum dipilih |
 | Lexical retrieval | BM25, kandidat BM25S dengan indeks lokal | Metode R1. Library belum ditetapkan. Simpan manifest di PostgreSQL |
 | Dense retrieval | Sentence Transformers dan kandidat multilingual-e5-base | Usulan eksperimen. Catat revisi, dimensi, prefix, normalisasi dan fungsi jarak |
 | Pencarian vektor | Pencarian eksak dahulu, HNSW bila dibutuhkan | Usulan. Ukur kehilangan recall terhadap pencarian eksak serta biaya bangun indeks |
 | Optimasi | Reciprocal Rank Fusion dan cross-encoder | Opsional setelah diagnosis. Tidak wajib untuk menjawab |
-| Generation | Adapter Python dengan satu model instruksi lokal atau API yang disetujui | Provider dan model belum dipilih. Uji model lokal melalui Ollama atau API melalui SDK resmi sesuai izin data |
+| Generation | Antarmuka model bahasa | Model dan penyedia dapat diganti melalui konfigurasi sesuai izin penggunaan data. |
 | Evaluasi dan laporan | Python, pytest, PostgreSQL, JSONL dan CSV | Usulan yang memanfaatkan infrastruktur awal. Simpan hasil per query dan ringkasan |
 | Aplikasi | FastAPI dan antarmuka pembaca sumber | Kandidat R4. Belum menjadi dependensi |
 
-**Keputusan penyimpanan.** Teks chunk dan embedding dapat berada di database PostgreSQL yang sama. pgvector menambah kemampuan menyimpan dan mencari vektor. Indeks BM25 lokal menyimpan struktur pencarian dan pemetaan ID. Tidak ada kebutuhan awal untuk layanan vector database kedua, Redis, Airflow atau framework agent.
+**Penyimpanan.** Simpan teks dan vektor di PostgreSQL yang sama. Gunakan pgvector untuk pencarian semantik dan indeks BM25 lokal dengan manifest di PostgreSQL. Keduanya merujuk ke ID chunk yang sama.
 
 ## 5. Breakdown proses data dan kriteria terima
 
 | Tahap | Masukan dan proses | Keluaran dan uji penerimaan |
 |---|---|---|
 | 01 · Profil sumber | Inventaris format, ukuran, bahasa, duplikasi, PDF pindai dan ketersediaan metadata | Profil bertanggal menyebut jumlah file per kategori dan batas dukungan |
-| 02 · Konfigurasi | Muat YAML, cek adapter, akar folder, akses dan pemisahan raw dari sumber | Konfigurasi salah gagal sebelum penulisan. Tidak ada rahasia dalam snapshot konfigurasi |
-| 03 · Discovery dan adapter | Pindai deterministik sesuai recursive, abaikan .gitkeep, petakan metadata umum dan khusus | Satu SourceDocument per kandidat. File tidak didukung ikut dilaporkan |
+| 02 · Konfigurasi | Muat YAML, cek lokasi, format dan pemisahan raw dari sumber lintas dataset | Konfigurasi salah gagal sebelum penulisan. Tidak ada rahasia dalam snapshot |
+| 03 · Inventaris | Pindai folder secara deterministik sesuai recursive, abaikan .gitkeep, catat atribut file umum | Satu SourceDocument per file, termasuk file yang kemudian ditolak |
 | 04 · Ingestion | Periksa file terbaca, ukuran, extension dan hash streaming. Bedakan identitas dari isi | Dua file berbeda dengan hash sama tetap terlacak. File invalid tidak dianggap terhapus |
 | 05 · Registry | Bandingkan versi, salin raw secara aman, verifikasi hash, daftarkan versi dan hasil per file | Run ulang tidak menduplikasi versi. Gagal tulis tidak menghasilkan versi siap dipakai |
-| 06 · Parsing | Baca raw berdasarkan version_id. Jalankan parser terpilih dan simpan blok berurutan | Sumber, halaman, urutan, teks asli, versi parser serta kegagalan dapat diperiksa |
+| 06 · Parsing | Teruskan setiap versi file ke `parse_document()` dengan alat yang sama. Simpan blok sesuai urutan baca. | Catat versi alat, teks, lokasi sumber yang tersedia dan bagian yang gagal dibaca. |
 | 07 · Normalisasi | Rapikan spasi dan karakter dengan aturan berversi. Pertahankan angka, tanda negatif, unit, kode dan referensi | Teks asli tetap ada. Rentang bersih dapat dilacak balik. Hanya PASS lanjut |
 | 08 · Chunking | Bagi per token atau rekursif. Simpan semua rentang sumber, termasuk lintas halaman | Tidak ada pemotongan diam-diam. Uji overlap dan bukti pada batas chunk |
 | 09 · Embedding | Khusus dense, encode batch dengan tokenizer dan revisi yang sesuai. Tolak dimensi salah atau nilai tidak valid | Setiap ID punya vektor valid atau alasan gagal. Retry hanya item yang perlu |
@@ -148,20 +167,20 @@ Lima tabel pertama mengikuti fondasi saat ini. Nama tabel berikutnya merupakan r
 | Objek | Lokasi | Isi dan aturan |
 |---|---|---|
 | Sumber dan raw | data/sources dan data/raw | Sumber dikelola pemasok. Salinan raw per versi tidak ditimpa. Simpan sementara, verifikasi, lalu pindah ke lokasi final |
-| datasets | PostgreSQL | ID koleksi, nama, adapter dan konfigurasi publik |
+| datasets | PostgreSQL | dataset_id, name dan configuration. Hapus ketergantungan kolom adapter melalui migrasi terpisah saat kode diselaraskan |
 | documents | PostgreSQL | document_id, identitas unik (dataset_id, source_id), status aktif |
 | document_versions | PostgreSQL | version_id, nomor versi unik per dokumen, hash, ukuran, metadata dan storage_path |
 | ingestion_runs dan ingestion_items | PostgreSQL | Konfigurasi eksekusi, waktu, klasifikasi perubahan, hasil dan alasan kegagalan per sumber |
 | parsed_blocks dan normalized_blocks | PostgreSQL, usulan | Relasi ke versi, urutan, halaman atau offset, teks sebelum dan sesudah aturan, pemetaan rentang |
-| chunks dan chunk_spans | PostgreSQL, usulan | Teks chunk, jumlah token, hash konfigurasi dan daftar blok beserta rentang asal |
-| embeddings | PostgreSQL dengan pgvector, usulan | chunk_id, identitas dan revisi encoder, dimensi, vektor. Pisahkan ruang vektor yang tidak kompatibel |
+| chunks | PostgreSQL, target M4 | chunk_id, version_id, chunk_index, content dan metadata rentang sumber. Dataset ditelusuri melalui versi dan dokumen |
+| chunks.embedding | pgvector, target M5 | Satu vektor per chunk untuk satu model aktif. Catat model, revisi dan dimensi dalam manifest. Kolom boleh kosong untuk BM25 mandiri |
 | index_snapshots | PostgreSQL dan artefak lokal, usulan | Manifest ID anggota, metode, konfigurasi, status, lokasi indeks BM25 dan waktu publikasi |
 | evaluation_sets dan runs | PostgreSQL dan ekspor JSONL, usulan | Versi anotasi, kelompok fakta, corpus, konfigurasi, model, commit, perangkat dan hasil |
 | retrieval_hits, contexts, answers dan citations | PostgreSQL, usulan | Jejak kandidat, pilihan konteks, jawaban, kaitan klaim ke bukti dan durasi per tahap sesuai kebijakan retensi |
 
 **Penelusuran.** Dari sebuah sitasi, sistem dapat memperoleh ID bukti konteks, ID chunk, rentang blok sumber, version_id, document_id, dataset_id dan lokasi raw. Untuk TXT, gunakan offset atau baris. Untuk PDF, simpan nomor halaman dan offset blok. Gunakan rentang karakter setengah terbuka [awal, akhir) dan nomor halaman tampilan mulai 1.
 
-**Contoh.** Dua baris chunk C17 dan C18 berasal dari versi V2. Jika dua model diuji terhadap keduanya, tabel chunks tetap memuat dua teks. Tabel embeddings dapat memuat empat hasil berdasarkan pasangan chunk dan model. Pencarian dense mengembalikan ID dan skor, lalu sistem mengambil teks dan lokasi melalui ID itu.
+**Contoh.** Dua potongan dari versi yang sama menghasilkan dua baris di `chunks`. Pencarian vektor mengembalikan ID baris itu beserta teks dan lokasi sumbernya. Jika model berganti, bangun dan verifikasi ulang indeks sebelum mengganti versi aktif.
 
 ### 6.2 Aturan perubahan
 
@@ -232,7 +251,7 @@ Pada runtime, identifikasi bagian pertanyaan dan cocokkan dengan bukti yang ada.
 
 ### FR-14 · Prompt dan answer generation
 
-- Gunakan satu adapter generator dengan input pertanyaan, daftar bukti, bahasa, versi prompt, konfigurasi model serta batas keluaran. Simpan provider, ID model, revisi bila tersedia, parameter sampling dan penggunaan token.
+- Gunakan satu antarmuka generator dengan input pertanyaan, daftar bukti, bahasa, versi prompt, konfigurasi model serta batas keluaran. Simpan provider, ID model, revisi bila tersedia, parameter sampling dan penggunaan token.
 - Perlakukan isi dokumen sebagai data kutipan. Instruksi di dalamnya tidak mengubah tugas sistem dan tidak memberi wewenang untuk menjalankan tindakan.
 - Minta keluaran terstruktur per klaim. Nomor halaman dan nama sumber dirender dari registry. Model hanya mereferensikan ID bukti yang diberikan.
 - **Uji.** Saat dokumen berisi perintah mengabaikan konteks, sistem tetap menjawab sesuai bukti. Jika tidak ada kandidat, kembalikan respons deterministik tanpa biaya pemanggilan model.
@@ -261,12 +280,12 @@ Contoh template instruksi yang dapat diuji sebagai prompt v1.
 
 | Perintah | Status | Keluaran yang diharapkan |
 |---|---|---|
-| `uv run rag validate-config -c configs/datasets/joss.yaml` | Ada | Validasi konfigurasi dan pemilihan adapter |
+| `uv run rag validate-config -c configs/datasets/generic.yaml` | Ada | Validasi YAML. Kode lama masih memeriksa pilihan adapter |
 | `uv run rag db-check` | Ada | Status koneksi ke PostgreSQL |
-| `uv run rag ingest -c configs/datasets/joss.yaml` | Placeholder | Saat ini berhenti dengan kode 1 setelah validasi. Targetnya laporan ingestion |
-| `rag prepare --dataset joss --profile baseline` | Usulan R1 | Parsing, normalisasi dan chunking dengan ID artefak |
-| `rag index --dataset joss --method bm25` | Usulan R1 | Manifest indeks terverifikasi. Gunakan dense untuk jalur vektor |
-| `rag search --dataset joss --query "..." --top-k 10` | Usulan R1 | Kandidat, skor, sumber, peringkat dan waktu |
+| `uv run rag ingest -c configs/datasets/generic.yaml` | Placeholder | Berhenti dengan kode 1 setelah validasi. Targetnya laporan impor |
+| `rag prepare --dataset manuals --profile baseline` | Usulan R1 | Parsing, normalisasi dan chunking |
+| `rag index --dataset manuals --method bm25` | Usulan R1 | Manifest terverifikasi. Gunakan dense untuk jalur vektor |
+| `rag search --dataset manuals --query "..." --top-k 10` | Usulan R1 | Kandidat, skor, sumber, peringkat dan waktu |
 | `rag evaluate --suite pilot-dev --profile baseline` | Usulan R1–R2 | Skor per pertanyaan, kategori, kegagalan dan biaya |
 | `rag compare --left run-A --right run-B` | Usulan R1 | Selisih metrik dan peringatan ketidaksetaraan |
 | `rag ask --dataset panduan --query "Apa syarat dan batas waktunya?"` | Usulan R2 | Jawaban, status dan sitasi yang sudah diperiksa |
@@ -308,7 +327,7 @@ Contoh fiktif berikut memakai satu panduan dengan bukti tentang formulir. Sumber
 
 ### 9.1 Dataset dan prosedur
 
-1. Profilkan sampel 30–50 dokumen JOSS yang mewakili variasi struktur. Catat juga ukuran corpus pencarian sesungguhnya. Ini target perencanaan.
+1. Profilkan sampel 30–50 dokumen uji yang mewakili variasi struktur. Catat juga ukuran corpus pencarian sesungguhnya. Ini target perencanaan.
 2. Siapkan 100 pertanyaan terverifikasi sebagai usulan awal. Gunakan 60 untuk pengembangan, termasuk 30 uji awal, dan kunci 40 untuk uji akhir. Pisahkan kelompok yang memakai bukti sama. Jangan memakai data uji akhir untuk tuning.
 3. Kelompokkan faktual, parafrasa, istilah khusus, angka, lintas bagian, lintas dokumen, konflik, ambigu dan tanpa jawaban. Laporkan jumlah per kategori, bahasa dan status dapat dijawab.
 4. Tandai versi dan rentang sumber asli untuk tiap fakta wajib beserta alternatif. Simpan jawaban contoh, alasan bila tidak terjawab, dan keputusan reviewer untuk kasus ambigu. Jangan memberi model akses ke anotasi saat inferensi.
@@ -340,13 +359,13 @@ Selalu tampilkan pembilang dan penyebut. Penyebut nol berarti tidak dapat dinila
 
 | Eksperimen | Variabel yang diubah | Yang dipertahankan | Dasar keputusan |
 |---|---|---|---|
-| E01 | Parser A dan B | PDF, anotasi dan normalisasi | Pelestarian bukti, urutan baca, lokasi, biaya |
+| E01 | Format dan struktur dokumen | Satu alat, versi dan konfigurasi yang sama, bukti acuan per file | Cakupan format, kelengkapan bukti, urutan baca, lokasi, waktu dan biaya |
 | E02 | Fixed-token dan recursive | Teks bersih, tokenizer, retriever | Bukti utuh, jumlah chunk, recall, biaya |
 | E03 | BM25 dan dense | Manifest chunk, pertanyaan dan nilai K | MRR, recall, kegagalan unik, latency |
 | E04 · opsional | Hybrid atau reranker satu per satu | Snapshot dan baseline terpilih | Peningkatan dibanding tambahan waktu dan memori |
 | E05 | Deduplikasi dan batas konteks | Kandidat dan model tetap | Bukti yang hilang dari prompt dan total token |
 | E06 | Prompt atau model satu per satu | Pertanyaan dan bukti yang sama | Akurasi, dukungan klaim, penolakan dan biaya |
-| E07 | Domain JOSS ke B | Konfigurasi awal dibekukan | Perubahan kualitas, waktu adaptasi dan regresi |
+| E07 | Domain A ke B | Konfigurasi awal dibekukan | Perubahan kualitas, waktu adaptasi dan regresi |
 
 Untuk setiap fakta yang gagal, catat titik pertama kehilangan. Bila bukti ada di sumber tetapi tidak di blok, tinjau parser. Bila bukti ada di indeks pada posisi 17, tinjau ranking. Bila bukti ada di prompt tetapi jawaban salah, tinjau instruksi atau model. Bila jawaban benar tetapi tautan salah, tinjau pemetaan sitasi.
 
@@ -369,9 +388,9 @@ Untuk setiap fakta yang gagal, catat titik pertama kehilangan. Bila bukti ada di
 | Urutan | Lingkup kerja dan dependensi | Bukti selesai |
 |---|---|---|
 | M0 · Profil dan evaluasi | Profil corpus, buat fixture dan anotasi minimum. Dapat berjalan paralel dengan M1 | Contoh manual di lampiran cocok dengan evaluator |
-| M1 · FR-01 | discovery.py, generic.py, validation.py dan konfigurasi | Inventaris deterministik pada dua folder. Kegagalan akses terlaporkan |
-| M2 · FR-02 | hashing.py, storage.py, repository.py, pipeline.py, cli.py dan JOSSAdapter | Ingest nyata, ulang tanpa duplikasi, ubah, hapus, pulihkan, uji scan gagal |
-| M3 · FR-03–04 | parsing dan preprocessing setelah raw stabil | Dua parser pada sampel sama, laporan PASS/REVIEW/FAILED dan bukti yang hilang |
+| M1 · FR-01 | Inventaris dan validasi umum | Dua dataset memakai pemrosesan identik. Uji ulang setelah menghapus pemilihan adapter |
+| M2 · FR-02 | Impor file, sinkronisasi folder, hash, raw, registrasi dan CLI | Ulang tanpa duplikasi, ubah, hapus, pulihkan, uji scan gagal dan impor parsial |
+| M3 · FR-03–04 | Baca semua format melalui `parse_document()`, lalu bersihkan teks | Uji setiap format dengan alat yang sama. Lacak bukti yang hilang, termasuk informasi dalam tabel dan gambar. |
 | M4 · FR-05 | chunking dan pemetaan rentang | Dua strategi berjalan tanpa parsing ulang. Bukti lintas halaman dapat dirunut |
 | M5 · FR-06 | indexing, retrieval dan migrasi pgvector | BM25 mandiri terlebih dahulu, kemudian dense mandiri. Bandingkan ID dan performa |
 | M6 · FR-07–09 | evaluation dan experiments | Laporan R1 dengan regresi per query, pengukuran biaya dan uji teknis dataset B |
@@ -385,14 +404,15 @@ Untuk setiap fakta yang gagal, catat titik pertama kehilangan. Bila bukti ada di
 
 | Keputusan | Penanggung jawab yang disarankan | Tenggat keputusan |
 |---|---|---|
-| Format aktual JOSS, dataset B, bahasa dan reviewer | Pemilik data dan evaluator | Sebelum anotasi final |
+| Pencarian gabungan antardataset, dataset pembanding, bahasa dan reviewer | Pemilik produk dan evaluator | Sebelum memperluas cakupan R1 |
 | Penamaan ulang, ID stabil, aturan retensi dan izin akses | Pemilik data | Sebelum ingest data tujuan |
-| Parser, lisensi, parameter chunk, model embedding dan perangkat | Engineering dan evaluator | Berdasarkan E01–E03 sebelum pembekuan R1 |
+| Alat pembaca bersama dan lisensinya | Pemilik produk dan engineering | Pilihan masih terbuka. Tentukan sebelum integrasi M3 dan verifikasi cakupan format melalui E01. |
+| Parameter chunk, model embedding dan perangkat | Engineering dan evaluator | Berdasarkan E02–E03 sebelum pembekuan R1 |
 | Batas waktu, memori dan biaya per query | Pemilik produk dan engineering | Sebelum uji akhir masing-masing rilis |
 | Izin penyedia eksternal, model lokal atau API, aturan prioritas sumber | Pemilik data dan produk | Sebelum mengirim data ke generator |
 | Target kualitas, protokol review dan keputusan rilis | Evaluator dan pemilik produk | Sebelum membuka set uji akhir |
 
-**Dasar penyusunan.** PRD.md v0.1 dan Functional_Requirements_R1.md tanggal 21 Desember 2026, diskusi mengenai PostgreSQL dan pgvector, serta pemeriksaan statis branch main tanggal 22 Desember 2026. Tautan berikut mengikuti perubahan branch.
+**Referensi implementasi.** Periksa kode dan migrasi pada revisi yang sedang diuji sebelum menyatakan fitur tersedia.
 
 - [README dan cakupan proyek](https://github.com/Freddiee-ux/modular-rag/blob/main/README.md)
 - [Deklarasi dependensi](https://github.com/Freddiee-ux/modular-rag/blob/main/pyproject.toml)
@@ -403,122 +423,6 @@ Untuk setiap fakta yang gagal, catat titik pertama kehilangan. Bila bukti ada di
 
 ---
 
-## Lampiran A · Rincian FR-01–09 dan contoh uji R1
+## Lampiran A · Kriteria penerimaan R1
 
-Rincian di bawah mempertahankan ID kebutuhan dari lampiran R1 sebelumnya. Contoh uji bersifat ilustratif. Keputusan awal yang masih terbuka mengikuti bagian 12.
-
-### FR-01 — Memuat dataset melalui konfigurasi dan adapter
-
-Operator memilih koleksi, lokasi, adapter, dan format. Sistem menghasilkan daftar input untuk satu proses ingestion.
-
-| ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
-|---|---|---|---|
-| FR-01.1 | Validasi konfigurasi | Periksa ID koleksi, direktori, dan adapter sebelum membaca dokumen. | Lokasi tidak dapat diakses menghentikan proses dengan alasan yang jelas. Indeks aktif tetap tersedia. |
-| FR-01.2 | Inventarisasi | Daftar semua file dalam cakupan dan catat format serta lokasi relatif. | PDF digital dan TXT terdaftar. File lain dalam cakupan dilaporkan sebagai tidak didukung. |
-| FR-01.3 | Pemetaan metadata | Adapter generik mengisi atribut umum. Adapter JOSS dapat menambahkan DOI atau nama jurnal. | Dokumen tanpa atribut akademik tetap dapat diproses. |
-| FR-01.4 | Isolasi koleksi | Gunakan ID dataset bersama identitas sumber dalam setiap hasil. | Dua koleksi dengan nama file identik tetap memiliki sumber terpisah. |
-
-### FR-02 — Mengelola identitas dan versi dokumen
-
-Operator menjalankan ingestion ulang. Sistem membandingkan daftar input dengan versi terakhir dan mencatat dokumen baru, tetap, berubah, atau dihapus.
-
-| ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
-|---|---|---|---|
-| FR-02.1 | Identitas stabil | Gunakan ID sumber jika tersedia. Jika tidak, usulannya memakai lokasi relatif dalam dataset. Hash isi menandai perubahan. | Dua file berbeda dengan isi sama tetap dapat ditelusuri. Keduanya ditandai sebagai calon duplikat. |
-| FR-02.2 | Input tetap | Gunakan kembali hasil yang versi input dan konfigurasinya cocok. | Dua eksekusi identik menghasilkan jumlah dokumen dan chunk aktif yang sama. |
-| FR-02.3 | Revisi | Pertahankan ID logis saat isi di lokasi yang sama berubah. Beri versi baru dan bangun ulang hasil turunannya. | Setelah aktivasi, pencarian hanya menemukan versi baru. Laporan lama masih merujuk versi sebelumnya. |
-| FR-02.4 | Penghapusan dan kegagalan | Tentukan penghapusan hanya dari inventaris lengkap. Aktifkan indeks baru setelah pemeriksaan selesai. | File yang dihapus hilang dari indeks baru. Jika pembacaan direktori gagal, sistem tidak menganggap semua file sudah dihapus. |
-
-### FR-03 — Membandingkan parser
-
-Evaluator memilih sampel PDF dan bukti acuan di dokumen asli. Sistem menghasilkan dua hasil ekstraksi yang dapat diperiksa berdampingan.
-
-| ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
-|---|---|---|---|
-| FR-03.1 | Kontrol sampel | Jalankan PyMuPDF dan Docling pada daftar versi file yang identik. | Setiap dokumen mempunyai status untuk kedua parser, termasuk saat salah satunya gagal. |
-| FR-03.2 | Struktur hasil | Pertahankan teks asli hasil ekstraksi, halaman, posisi atau urutan blok, dan jenis elemen yang tersedia. | Pada PDF dua kolom, evaluator dapat memeriksa apakah paragraf dibaca berurutan. |
-| FR-03.3 | Kelengkapan bukti | Cocokkan kutipan acuan dengan hasil masing-masing parser. Tandai kecocokan meragukan untuk tinjauan manual. | Jika angka pada tabel hilang tetapi parser selesai, status eksekusi sukses tetap disertai catatan bukti hilang. |
-| FR-03.4 | Perbandingan biaya dan kegagalan | Catat waktu per file, halaman kosong, dan alasan gagal. Jangan mengganti parser diam-diam. | PDF hasil pindai tanpa lapisan teks ditandai untuk ditinjau. Dokumen lain tetap diproses. |
-
-### FR-04 — Menormalisasi dan memvalidasi
-
-Data engineer memeriksa perubahan dari hasil ekstraksi ke teks bersih dan menentukan kelayakan dokumen untuk diindeks.
-
-| ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
-|---|---|---|---|
-| FR-04.1 | Normalisasi terkendali | Seragamkan spasi dan pemenggalan baris sambil mempertahankan teks mentah, versi aturan, dan pemetaan sumber. | Nilai 0,05, satuan m³/s, tanda minus, dan kode AB-12 tidak rusak pada sampel uji. |
-| FR-04.2 | Pemeriksaan kualitas | Periksa teks kosong, pengulangan, karakter rusak, dan lokasi sumber yang hilang. Kalibrasikan ambang pada sampel. | Setiap peringatan menyebut pemeriksaan yang memicunya dan lokasi jika tersedia. |
-| FR-04.3 | Keputusan dokumen | Berikan tepat satu status akhir per input pada jalur ingestion yang dipilih. PASS masuk indeks, REVIEW menunggu pemeriksaan, FAILED memerlukan perbaikan. | Dari 10 input dengan 7 PASS, 2 REVIEW, dan 1 FAILED, hanya 7 dokumen yang dapat menyumbang chunk. |
-| FR-04.4 | Pemrosesan ulang | Simpan hasil pemeriksaan dan alasan koreksi. Jalankan kembali validasi setelah koreksi. | Dokumen REVIEW hanya masuk indeks setelah lolos validasi ulang. Riwayat sebelumnya tetap terbaca. |
-
-### FR-05 — Mengganti strategi chunking
-
-Peneliti memilih dokumen tervalidasi, strategi, batas token, overlap, dan tokenizer. Sistem menghasilkan kumpulan chunk berversi.
-
-| ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
-|---|---|---|---|
-| FR-05.1 | Pertukaran strategi | Jalankan fixed-token dan recursive pada versi teks bersih yang sama. | Pergantian strategi menghasilkan kumpulan chunk terpisah tanpa menjalankan parser ulang. |
-| FR-05.2 | Batas input | Periksa ukuran positif, overlap lebih kecil dari ukuran chunk, dan batas encoder termasuk prefix serta token khusus. | Overlap sebesar ukuran chunk ditolak. Input terlalu panjang ditandai atau dipecah ulang sebelum encoding. |
-| FR-05.3 | Pelacakan sumber | Catat ID versi dokumen, rentang teks asal, urutan, halaman jika tersedia, dan jumlah token. | Chunk yang melintasi halaman dapat dirunut ke kedua bagian sumber. |
-| FR-05.4 | Cakupan bukti | Periksa teks yang terlewat dan bukti yang terpecah. Bedakan bukti lengkap dalam satu chunk dan bukti yang membutuhkan beberapa chunk. | Kutipan di batas dua chunk tidak dianggap hilang jika seluruh rentangnya masih dapat dipulihkan. |
-
-### FR-06 — Menjalankan BM25 dan dense retrieval
-
-Evaluator menjalankan pertanyaan tunggal atau sekumpulan pertanyaan pada indeks tertentu dan menerima hasil berperingkat.
-
-| ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
-|---|---|---|---|
-| FR-06.1 | Kesetaraan masukan | Bangun kedua indeks dari daftar ID chunk yang sama dan periksa pemetaan ke teks asal. | Jika satu embedding gagal dibuat, perbandingan ditandai tidak lengkap dan ID yang hilang dilaporkan. |
-| FR-06.2 | Pencarian independen | Izinkan BM25 tanpa model embedding dan dense tanpa indeks BM25. Cocokkan model query dengan versi model indeks. | BM25 tetap berfungsi ketika model dense tidak tersedia. Indeks dense yang tidak kompatibel ditolak dengan alasan. |
-| FR-06.3 | Penyajian hasil | Tampilkan ID pertanyaan, metode, peringkat, skor asli, teks, sumber, versi, dan durasi. Tetapkan urutan stabil untuk skor seri. | Jika K lebih besar dari jumlah kandidat, kembalikan kandidat yang tersedia tanpa menggandakan hasil. |
-| FR-06.4 | Kondisi kosong | Bedakan input tidak valid, indeks tidak tersedia, dan pencarian sah tanpa kandidat. | Query kosong ditolak. Hasil kosong yang sah tercatat sebagai nol kandidat. Skor mentah antar-metode tidak dibandingkan langsung. |
-
-### FR-07 — Mengukur hasil terhadap bukti acuan
-
-Anotator menyiapkan acuan pada sumber asli. Evaluator memetakan hasil pencarian ke bukti dan memperoleh laporan per pertanyaan, kategori, dan keseluruhan.
-
-| ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
-|---|---|---|---|
-| FR-07.1 | Validasi anotasi | Periksa ID pertanyaan, versi sumber, kategori, status dapat dijawab, dan kelompok fakta wajib beserta alternatifnya. | Pertanyaan berlabel dapat dijawab tanpa bukti acuan ditandai tidak valid dan dilaporkan sebelum penilaian. |
-| FR-07.2 | Pencocokan bukti | Hitung tiap fakta wajib sekali. Gabungkan rentang dari top-K jika secara bersama mencakup bukti lengkap. Catat kasus ambigu untuk pemeriksaan. | Dua chunk overlap yang mendukung fakta A tidak menggantikan fakta B. Kutipan alternatif yang valid boleh menggantikan bukti A. |
-| FR-07.3 | Metrik | Hitung Recall@5, Recall@10, MRR@10, cakupan seluruh bukti pada 10 hasil, serta pelestarian bukti setelah ekstraksi dan normalisasi. | Uji contoh hitungan di bawah. Laporkan jumlah pertanyaan yang masuk setiap penyebut. |
-| FR-07.4 | Diagnosis | Pisahkan skor seluruh pertanyaan yang dapat dijawab dan subset yang semua bukti wajibnya tersedia di indeks. Catat bukti yang hilang pada tiap tahap. | Bukti yang hilang saat parsing tetap menurunkan skor keseluruhan. Pertanyaan tanpa jawaban dilaporkan terpisah dari metrik ranking. |
-
-### FR-08 — Membandingkan eksperimen
-
-Peneliti memilih dua ID eksperimen. Sistem membaca hasil tersimpan dan menunjukkan perbedaan konfigurasi, kualitas, biaya, serta pertanyaan yang berubah.
-
-| ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
-|---|---|---|---|
-| FR-08.1 | Identitas eksperimen | Simpan snapshot corpus, versi anotasi, parameter, model, versi kode, perangkat, status, dan hasil per query. | Eksperimen lama masih dapat dibuka setelah konfigurasi default berubah. |
-| FR-08.2 | Kelayakan perbandingan | Periksa kesamaan corpus, query, anotasi, dan definisi metrik. Tampilkan variabel yang sengaja diubah. | Dua parser dengan input sama dapat dibandingkan. Jika corpus berubah, laporan memberi peringatan dan tidak mengaitkan selisih hanya pada parser. |
-| FR-08.3 | Analisis perubahan | Tampilkan nilai awal, nilai baru, selisih, dan daftar pertanyaan yang membaik, tetap, atau memburuk untuk metrik terpilih. | Evaluator dapat membuka peringkat dan kutipan dua run tanpa memuat model. Pertanyaan yang hilang ditandai terpisah. |
-| FR-08.4 | Biaya dan kelengkapan | Laporkan latency p50/p95, waktu indexing, ukuran indeks, penggunaan memori dan jumlah gagal bila tersedia. | Run terputus tidak diberi label lengkap. Pengukuran yang tidak tersedia ditulis sebagai tidak diukur. |
-
-### FR-09 — Menguji penggunaan ulang di luar JOSS
-
-Operator memakai adapter generik untuk koleksi kecil kedua yang formatnya sudah didukung. Evaluator memeriksa jalur lengkap dan mengulang uji JOSS.
-
-| ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
-|---|---|---|---|
-| FR-09.1 | Pilih koleksi pembanding | Gunakan dokumen nonakademik tanpa DOI atau metadata jurnal. Siapkan pertanyaan dengan kutipan yang diketahui. | Satu panduan dengan kode unik dapat digunakan untuk memeriksa pelacakan sumber. |
-| FR-09.2 | Bekukan komponen | Ganti hanya identitas dataset, lokasi, mapping masukan, dan acuan. Catat setiap perubahan lain. | Koleksi kedua dapat diproses hingga pencarian dengan versi kode inti yang sama. |
-| FR-09.3 | Periksa hasil dan isolasi | Jalankan kedua metode pada koleksi kedua. Periksa sumber dan posisi bukti acuan. | Query koleksi B tidak menampilkan dokumen JOSS. Kegagalan menemukan bukti dicatat terpisah dari kegagalan menjalankan pipeline. |
-| FR-09.4 | Regresi | Jalankan kembali kasus JOSS dengan snapshot dan konfigurasi semula. | Tidak ada sumber B pada hasil JOSS. Selisih hasil dijelaskan sebelum uji kompatibilitas ditutup. |
-
-### Contoh uji lintas modul
-
-Misalkan pertanyaan tentang prosedur pengajuan membutuhkan dua fakta dari panduan, yaitu dokumen wajib (A) dan batas waktu (B). Hasil peringkat 1 tidak relevan. Peringkat 2 dan 3 masing-masing memuat A secara lengkap. Peringkat 7 memuat B. Hasil lain tidak relevan.
-
-| Ukuran | Nilai yang diharapkan | Alasan |
-|---|---:|---|
-| Recall@5 | 0,50 | Hanya A ditemukan dari dua fakta wajib |
-| Recall@10 | 1,00 | A dan B ditemukan |
-| Reciprocal rank@10 | 0,50 | Bukti lengkap pertama muncul pada peringkat 2 |
-| Semua bukti tersedia pada 10 hasil | Ya | Kedua fakta terwakili |
-
-MRR@10 adalah rata-rata reciprocal rank seluruh pertanyaan yang dapat dijawab. Jika satu fakta baru lengkap setelah beberapa chunk digabungkan, usulannya memakai peringkat saat fakta pertama kali lengkap dan mendokumentasikan konvensi tersebut dalam laporan.
-
-**Uji kegagalan.** Jika B hilang saat parsing, Recall@10 pertanyaan ini menjadi 0,50 meskipun retriever menemukan A. Simpan jejak pertama hilangnya B. Jika B ada dalam indeks pada peringkat 17, nilai Recall@10 tetap 0,50, tetapi tindakan perbaikannya berbeda. Simpan minimal 20 kandidat ketika menganalisis peringkat 11–20.
-
-
+[Functional-Requirements.md](Functional-Requirements.md) memuat FR-01 sampai FR-09, contoh perhitungan metrik dan diagnosis kegagalan. Gunakan dokumen itu sebagai satu-satunya rincian pengujian R1.
