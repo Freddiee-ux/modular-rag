@@ -1,6 +1,6 @@
 dataset:
   id: joss
-  name: Journal of Open Source Software
+  name: Dokumentasi dan Tiket JOSS
   adapter: joss
 
 source:
@@ -10,8 +10,8 @@ source:
 
 ingestion:
   allowed_extensions:
-    - .pdf
-    - .txt
+    - .md
+    - .docx
 
   hash_algorithm: sha256
   detect_changes: true

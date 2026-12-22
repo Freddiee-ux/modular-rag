@@ -1,0 +1,8 @@
+PANDUAN OPERASIONAL GENERIK (SINTETIS)
+Kode Referensi: GEN-OPS-99
+
+1. Ketentuan Pengarsipan
+Seluruh berkas operasional harian wajib diarsipkan dalam format TXT atau PDF digital sebelum pukul 17:00 WIB.
+
+2. Pemeriksaan Integritas
+Operator memverifikasi hash SHA-256 setiap berkas arsip sebelum mempublikasikan indeks pencarian aktif.

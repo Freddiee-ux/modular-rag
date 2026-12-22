@@ -1,0 +1,594 @@
+{
+  "schema_version": "1.0",
+  "status": "ALL_CHECKS_PASSED",
+  "annotation_version": "m0-synthetic-v1",
+  "valid_annotations_checked": 6,
+  "invalid_annotations_caught": 2,
+  "invalid_annotation_messages": [
+    "Q-INVALID-NO-FACTS: answerable question must declare at least one required_fact.",
+    "Q-INVALID-BAD-SPAN/BAD[0]: invalid half-open span [259, 164)."
+  ],
+  "evaluated_runs": {
+    "run_baseline_ab": {
+      "run_id": "run_baseline_ab",
+      "description": "FR-07 canonical A/B example: Rank 1 irrelevant, Ranks 2 & 3 complete A (overlap), Rank 7 complete B.",
+      "evidence_preservation": {
+        "after_parsing": {
+          "value": 1.0,
+          "numerator": 2,
+          "denominator": 2,
+          "status": "evaluated"
+        },
+        "after_normalization": {
+          "value": 1.0,
+          "numerator": 2,
+          "denominator": 2,
+          "status": "evaluated"
+        },
+        "in_index": {
+          "value": 1.0,
+          "numerator": 2,
+          "denominator": 2,
+          "status": "evaluated"
+        }
+      },
+      "overall_answerable": {
+        "recall_at_5": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "recall_at_10": {
+          "value": 1.0,
+          "numerator": 1.0,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "mrr_at_10": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "complete_evidence_at_10": {
+          "value": 1.0,
+          "numerator": 1,
+          "denominator": 1,
+          "status": "evaluated"
+        }
+      },
+      "indexed_complete_subset": {
+        "recall_at_5": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "recall_at_10": {
+          "value": 1.0,
+          "numerator": 1.0,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "mrr_at_10": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "complete_evidence_at_10": {
+          "value": 1.0,
+          "numerator": 1,
+          "denominator": 1,
+          "status": "evaluated"
+        }
+      },
+      "unanswerable_summary": {
+        "count": 0,
+        "excluded_from_ranking_denominators": true,
+        "items": []
+      },
+      "per_question": [
+        {
+          "question_id": "Q-FR07-AB",
+          "dataset_id": "joss_synthetic",
+          "category": "procedural_multi_fact",
+          "required_fact_count": 2,
+          "all_facts_in_index": true,
+          "recall_at_5": 0.5,
+          "recall_at_10": 1.0,
+          "rr_at_10": 0.5,
+          "complete_evidence_at_10": true,
+          "fact_diagnostics": [
+            {
+              "fact_id": "A",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 2,
+              "found_in_top_5": true,
+              "found_in_top_10": true,
+              "first_loss_stage": null,
+              "recommended_action": "none"
+            },
+            {
+              "fact_id": "B",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 7,
+              "found_in_top_5": false,
+              "found_in_top_10": true,
+              "first_loss_stage": null,
+              "recommended_action": "none"
+            }
+          ]
+        }
+      ]
+    },
+    "run_parsing_loss_b": {
+      "run_id": "run_parsing_loss_b",
+      "description": "FR-07 failure diagnosis A: Fact B is lost during parsing (absent after parsing/indexing). Recall@10=0.50 with first_loss_stage=parsing.",
+      "evidence_preservation": {
+        "after_parsing": {
+          "value": 0.5,
+          "numerator": 1,
+          "denominator": 2,
+          "status": "evaluated"
+        },
+        "after_normalization": {
+          "value": 0.5,
+          "numerator": 1,
+          "denominator": 2,
+          "status": "evaluated"
+        },
+        "in_index": {
+          "value": 0.5,
+          "numerator": 1,
+          "denominator": 2,
+          "status": "evaluated"
+        }
+      },
+      "overall_answerable": {
+        "recall_at_5": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "recall_at_10": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "mrr_at_10": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "complete_evidence_at_10": {
+          "value": 0.0,
+          "numerator": 0,
+          "denominator": 1,
+          "status": "evaluated"
+        }
+      },
+      "indexed_complete_subset": {
+        "recall_at_5": {
+          "value": null,
+          "numerator": 0,
+          "denominator": 0,
+          "status": "not_evaluable"
+        },
+        "recall_at_10": {
+          "value": null,
+          "numerator": 0,
+          "denominator": 0,
+          "status": "not_evaluable"
+        },
+        "mrr_at_10": {
+          "value": null,
+          "numerator": 0,
+          "denominator": 0,
+          "status": "not_evaluable"
+        },
+        "complete_evidence_at_10": {
+          "value": null,
+          "numerator": 0,
+          "denominator": 0,
+          "status": "not_evaluable"
+        }
+      },
+      "unanswerable_summary": {
+        "count": 0,
+        "excluded_from_ranking_denominators": true,
+        "items": []
+      },
+      "per_question": [
+        {
+          "question_id": "Q-FR07-AB",
+          "dataset_id": "joss_synthetic",
+          "category": "procedural_multi_fact",
+          "required_fact_count": 2,
+          "all_facts_in_index": false,
+          "recall_at_5": 0.5,
+          "recall_at_10": 0.5,
+          "rr_at_10": 0.5,
+          "complete_evidence_at_10": false,
+          "fact_diagnostics": [
+            {
+              "fact_id": "A",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 2,
+              "found_in_top_5": true,
+              "found_in_top_10": true,
+              "first_loss_stage": null,
+              "recommended_action": "none"
+            },
+            {
+              "fact_id": "B",
+              "in_parsed": false,
+              "in_normalized": false,
+              "in_indexed": false,
+              "rank_when_first_complete": null,
+              "found_in_top_5": false,
+              "found_in_top_10": false,
+              "first_loss_stage": "parsing",
+              "recommended_action": "inspect_parser_and_extraction"
+            }
+          ]
+        }
+      ]
+    },
+    "run_rank17_loss_b": {
+      "run_id": "run_rank17_loss_b",
+      "description": "FR-07 failure diagnosis B: Fact B survives parsing/normalization/indexing and appears at rank 17 (within top-20). Same Recall@10=0.50 as parsing loss, but diagnosed as ranking loss.",
+      "evidence_preservation": {
+        "after_parsing": {
+          "value": 1.0,
+          "numerator": 2,
+          "denominator": 2,
+          "status": "evaluated"
+        },
+        "after_normalization": {
+          "value": 1.0,
+          "numerator": 2,
+          "denominator": 2,
+          "status": "evaluated"
+        },
+        "in_index": {
+          "value": 1.0,
+          "numerator": 2,
+          "denominator": 2,
+          "status": "evaluated"
+        }
+      },
+      "overall_answerable": {
+        "recall_at_5": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "recall_at_10": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "mrr_at_10": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "complete_evidence_at_10": {
+          "value": 0.0,
+          "numerator": 0,
+          "denominator": 1,
+          "status": "evaluated"
+        }
+      },
+      "indexed_complete_subset": {
+        "recall_at_5": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "recall_at_10": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "mrr_at_10": {
+          "value": 0.5,
+          "numerator": 0.5,
+          "denominator": 1,
+          "status": "evaluated"
+        },
+        "complete_evidence_at_10": {
+          "value": 0.0,
+          "numerator": 0,
+          "denominator": 1,
+          "status": "evaluated"
+        }
+      },
+      "unanswerable_summary": {
+        "count": 0,
+        "excluded_from_ranking_denominators": true,
+        "items": []
+      },
+      "per_question": [
+        {
+          "question_id": "Q-FR07-AB",
+          "dataset_id": "joss_synthetic",
+          "category": "procedural_multi_fact",
+          "required_fact_count": 2,
+          "all_facts_in_index": true,
+          "recall_at_5": 0.5,
+          "recall_at_10": 0.5,
+          "rr_at_10": 0.5,
+          "complete_evidence_at_10": false,
+          "fact_diagnostics": [
+            {
+              "fact_id": "A",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 2,
+              "found_in_top_5": true,
+              "found_in_top_10": true,
+              "first_loss_stage": null,
+              "recommended_action": "none"
+            },
+            {
+              "fact_id": "B",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 17,
+              "found_in_top_5": false,
+              "found_in_top_10": false,
+              "first_loss_stage": "retrieval_rank_11_to_20",
+              "recommended_action": "inspect_ranking_or_reranker"
+            }
+          ]
+        }
+      ]
+    },
+    "run_extended_cases": {
+      "run_id": "run_extended_cases",
+      "description": "Tests alternative evidence matching, cross-chunk span union (completing at rank 4), dataset isolation, numeric tickets, and unanswerable separation.",
+      "evidence_preservation": {
+        "after_parsing": {
+          "value": 1.0,
+          "numerator": 7,
+          "denominator": 7,
+          "status": "evaluated"
+        },
+        "after_normalization": {
+          "value": 1.0,
+          "numerator": 7,
+          "denominator": 7,
+          "status": "evaluated"
+        },
+        "in_index": {
+          "value": 1.0,
+          "numerator": 7,
+          "denominator": 7,
+          "status": "evaluated"
+        }
+      },
+      "overall_answerable": {
+        "recall_at_5": {
+          "value": 1.0,
+          "numerator": 4.0,
+          "denominator": 4,
+          "status": "evaluated"
+        },
+        "recall_at_10": {
+          "value": 1.0,
+          "numerator": 4.0,
+          "denominator": 4,
+          "status": "evaluated"
+        },
+        "mrr_at_10": {
+          "value": 0.6875,
+          "numerator": 2.75,
+          "denominator": 4,
+          "status": "evaluated"
+        },
+        "complete_evidence_at_10": {
+          "value": 1.0,
+          "numerator": 4,
+          "denominator": 4,
+          "status": "evaluated"
+        }
+      },
+      "indexed_complete_subset": {
+        "recall_at_5": {
+          "value": 1.0,
+          "numerator": 4.0,
+          "denominator": 4,
+          "status": "evaluated"
+        },
+        "recall_at_10": {
+          "value": 1.0,
+          "numerator": 4.0,
+          "denominator": 4,
+          "status": "evaluated"
+        },
+        "mrr_at_10": {
+          "value": 0.6875,
+          "numerator": 2.75,
+          "denominator": 4,
+          "status": "evaluated"
+        },
+        "complete_evidence_at_10": {
+          "value": 1.0,
+          "numerator": 4,
+          "denominator": 4,
+          "status": "evaluated"
+        }
+      },
+      "unanswerable_summary": {
+        "count": 2,
+        "excluded_from_ranking_denominators": true,
+        "items": [
+          {
+            "question_id": "Q-FR07-VISUAL-LIMIT",
+            "category": "visual_only_limitation",
+            "answerability": "unanswerable",
+            "unanswerable_reason": "visual_only_without_alt_text",
+            "retrieved_candidate_count": 0
+          },
+          {
+            "question_id": "Q-FR07-UNANS",
+            "category": "out_of_scope_unanswerable",
+            "answerability": "unanswerable",
+            "unanswerable_reason": "fact_absent_from_corpus",
+            "retrieved_candidate_count": 0
+          }
+        ]
+      },
+      "per_question": [
+        {
+          "question_id": "Q-FR07-AB",
+          "dataset_id": "joss_synthetic",
+          "category": "procedural_multi_fact",
+          "required_fact_count": 2,
+          "all_facts_in_index": true,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "rr_at_10": 0.5,
+          "complete_evidence_at_10": true,
+          "fact_diagnostics": [
+            {
+              "fact_id": "A",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 2,
+              "found_in_top_5": true,
+              "found_in_top_10": true,
+              "first_loss_stage": null,
+              "recommended_action": "none"
+            },
+            {
+              "fact_id": "B",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 3,
+              "found_in_top_5": true,
+              "found_in_top_10": true,
+              "first_loss_stage": null,
+              "recommended_action": "none"
+            }
+          ]
+        },
+        {
+          "question_id": "Q-FR07-SPLIT",
+          "dataset_id": "joss_synthetic",
+          "category": "cross_chunk_span",
+          "required_fact_count": 1,
+          "all_facts_in_index": true,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "rr_at_10": 0.25,
+          "complete_evidence_at_10": true,
+          "fact_diagnostics": [
+            {
+              "fact_id": "C",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 4,
+              "found_in_top_5": true,
+              "found_in_top_10": true,
+              "first_loss_stage": null,
+              "recommended_action": "none"
+            }
+          ]
+        },
+        {
+          "question_id": "Q-FR07-TICKET-NUM",
+          "dataset_id": "joss_synthetic",
+          "category": "numeric_and_code",
+          "required_fact_count": 3,
+          "all_facts_in_index": true,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "rr_at_10": 1.0,
+          "complete_evidence_at_10": true,
+          "fact_diagnostics": [
+            {
+              "fact_id": "N1",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 1,
+              "found_in_top_5": true,
+              "found_in_top_10": true,
+              "first_loss_stage": null,
+              "recommended_action": "none"
+            },
+            {
+              "fact_id": "N2",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 2,
+              "found_in_top_5": true,
+              "found_in_top_10": true,
+              "first_loss_stage": null,
+              "recommended_action": "none"
+            },
+            {
+              "fact_id": "N3",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 3,
+              "found_in_top_5": true,
+              "found_in_top_10": true,
+              "first_loss_stage": null,
+              "recommended_action": "none"
+            }
+          ]
+        },
+        {
+          "question_id": "Q-FR07-GENERIC",
+          "dataset_id": "generic_synthetic",
+          "category": "generic_non_academic",
+          "required_fact_count": 1,
+          "all_facts_in_index": true,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "rr_at_10": 1.0,
+          "complete_evidence_at_10": true,
+          "fact_diagnostics": [
+            {
+              "fact_id": "G1",
+              "in_parsed": true,
+              "in_normalized": true,
+              "in_indexed": true,
+              "rank_when_first_complete": 1,
+              "found_in_top_5": true,
+              "found_in_top_10": true,
+              "first_loss_stage": null,
+              "recommended_action": "none"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,9 +1,12 @@
-"""Local filesystem discovery skeleton for dataset sources."""
+"""Local filesystem discovery for dataset sources."""
 
 from __future__ import annotations
 
+import stat
 from collections.abc import Iterator
 from pathlib import Path
+
+NO_EXTENSION = ".no-extension"
 
 
 def discover_local_files(
@@ -11,20 +14,19 @@ def discover_local_files(
     *,
     recursive: bool = True,
 ) -> Iterator[Path]:
-    """Discover files under a local source directory.
+    """Yield regular files sorted by their POSIX relative paths after a complete scan.
 
-    Future implementation responsibilities:
-    - Support both recursive and non-recursive directory scanning.
-    - Yield deterministic, consistently ordered file paths for stable relative ``source_id`` values.
-    - Detect missing directories, permission errors, and source access failures explicitly so
-      incomplete scans never trigger document deletion.
-    - Ignore ``.gitkeep`` placeholder files.
-
-    Args:
-        source_path: Root directory containing original dataset source files.
-        recursive: Whether to traverse subdirectories recursively.
-
-    Yields:
-        Paths to discovered candidate files.
+    Directory and entry lookup errors propagate before any file is yielded.
+    Ignore .gitkeep files and skip symlinks and junctions to stay within the source tree.
     """
-    raise NotImplementedError("discover_local_files is not implemented yet.")
+    directories = [source_path]
+    files = []
+    while directories:
+        for path in directories.pop().iterdir():
+            mode = path.lstat().st_mode
+            if stat.S_ISREG(mode) and path.name != ".gitkeep":
+                files.append(path)
+            elif recursive and stat.S_ISDIR(mode) and not path.is_junction():
+                directories.append(path)
+
+    yield from sorted(files, key=lambda path: path.relative_to(source_path).as_posix())

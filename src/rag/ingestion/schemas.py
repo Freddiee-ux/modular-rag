@@ -8,7 +8,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 
 class ChangeType(StrEnum):
@@ -53,11 +53,11 @@ class SourceDocument(BaseModel):
 
     @field_validator("dataset_id", "source_id", "file_name")
     @classmethod
-    def _validate_non_blank(cls, value: str) -> str:
+    def _validate_non_blank(cls, value: str, info: ValidationInfo) -> str:
         stripped = value.strip()
         if not stripped:
             raise ValueError("Field value must not be empty or whitespace.")
-        return stripped
+        return stripped if info.field_name == "dataset_id" else value
 
     @field_validator("file_extension")
     @classmethod
@@ -85,10 +85,9 @@ class IngestionResult(BaseModel):
     @field_validator("source_id")
     @classmethod
     def _validate_source_id(cls, value: str) -> str:
-        stripped = value.strip()
-        if not stripped:
+        if not value.strip():
             raise ValueError("source_id must not be empty or whitespace.")
-        return stripped
+        return value
 
 
 class IngestionReport(BaseModel):

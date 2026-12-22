@@ -1,0 +1,211 @@
+{
+  "schema_version": "1.0",
+  "annotation_version": "m0-synthetic-v1",
+  "description": "Privacy-free synthetic annotated evaluation fixtures for Milestone M0 and FR-07 verification.",
+  "corpus_root": "evaluation/fixtures/synthetic_corpus",
+  "span_convention": "half_open_char_offsets_[char_start, char_end)_on_lf_normalized_utf8_text",
+  "questions": [
+    {
+      "question_id": "Q-FR07-AB",
+      "dataset_id": "joss_synthetic",
+      "category": "procedural_multi_fact",
+      "language": "id",
+      "answerability": "answerable",
+      "question": "Apa dokumen wajib dan batas waktu pengajuan layanan?",
+      "reference_answer": "Pemohon wajib melampirkan Formulir A yang ditandatangani pejabat berwenang dalam batas waktu maksimal 14 hari kalender sejak tanggal penerbitan surat pengantar resmi.",
+      "required_facts": [
+        {
+          "fact_id": "A",
+          "description": "Dokumen wajib berupa Formulir A yang ditandatangani",
+          "primary": {
+            "dataset_id": "joss_synthetic",
+            "source_id": "manual_prosedur_pengajuan.md",
+            "version_id": "syn-joss-manual-v1",
+            "char_start": 164,
+            "char_end": 259,
+            "quote": "Setiap pemohon layanan wajib melampirkan Formulir A yang telah ditandatangani pejabat berwenang"
+          },
+          "alternatives": [
+            {
+              "dataset_id": "joss_synthetic",
+              "source_id": "manual_prosedur_pengajuan.md",
+              "version_id": "syn-joss-manual-v1",
+              "char_start": 357,
+              "char_end": 448,
+              "quote": "pemohon dapat menyerahkan salinan Formulir A bertanda tangan basah maupun elektronik resmi."
+            }
+          ]
+        },
+        {
+          "fact_id": "B",
+          "description": "Batas waktu pengajuan maksimal 14 hari kalender",
+          "primary": {
+            "dataset_id": "joss_synthetic",
+            "source_id": "manual_prosedur_pengajuan.md",
+            "version_id": "syn-joss-manual-v1",
+            "char_start": 475,
+            "char_end": 584,
+            "quote": "Batas waktu pengajuan berkas adalah maksimal 14 hari kalender sejak tanggal penerbitan surat pengantar resmi."
+          },
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "question_id": "Q-FR07-SPLIT",
+      "dataset_id": "joss_synthetic",
+      "category": "cross_chunk_span",
+      "language": "id",
+      "answerability": "answerable",
+      "question": "Bagaimana ketentuan tanggapan dan eskalasi otomatis tiket prioritas tinggi?",
+      "reference_answer": "Tiket prioritas tinggi harus ditanggapi dalam 4 jam kerja dan dieskalasi otomatis ke supervisor setelah 8 jam kerja tanpa respons.",
+      "required_facts": [
+        {
+          "fact_id": "C",
+          "description": "Aturan tanggapan 4 jam kerja dan eskalasi otomatis 8 jam kerja",
+          "primary": {
+            "dataset_id": "joss_synthetic",
+            "source_id": "manual_prosedur_pengajuan.md",
+            "version_id": "syn-joss-manual-v1",
+            "char_start": 678,
+            "char_end": 837,
+            "quote": "tiket prioritas tinggi harus ditanggapi dalam 4 jam kerja, sedangkan bagian kedua menetapkan eskalasi otomatis ke supervisor setelah 8 jam kerja tanpa respons."
+          },
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "question_id": "Q-FR07-TICKET-NUM",
+      "dataset_id": "joss_synthetic",
+      "category": "numeric_and_code",
+      "language": "id",
+      "answerability": "answerable",
+      "question": "Berapa batas unggah modul AB-12, deviasi sinkronisasi yang dilaporkan, dan aturan retry otomatisnya?",
+      "reference_answer": "Batas unggah modul AB-12 adalah 2,0 MB (toleransi 0,05 MB), deviasi yang dilaporkan adalah -0,05 m3/s, dan batas retry otomatis adalah 3 kali setiap 15 menit.",
+      "required_facts": [
+        {
+          "fact_id": "N1",
+          "description": "Batas unggah modul AB-12 dan toleransi deviasi",
+          "primary": {
+            "dataset_id": "joss_synthetic",
+            "source_id": "tickets/TK-2026-001.md",
+            "version_id": "syn-joss-tk001-v1",
+            "char_start": 324,
+            "char_end": 396,
+            "quote": "Batas unggah modul AB-12 adalah 2,0 MB dengan toleransi deviasi 0,05 MB."
+          },
+          "alternatives": []
+        },
+        {
+          "fact_id": "N2",
+          "description": "Nilai negatif selisih angka sinkronisasi",
+          "primary": {
+            "dataset_id": "joss_synthetic",
+            "source_id": "tickets/TK-2026-002.md",
+            "version_id": "syn-joss-tk002-v1",
+            "char_start": 252,
+            "char_end": 276,
+            "quote": "selisih angka -0,05 m3/s"
+          },
+          "alternatives": []
+        },
+        {
+          "fact_id": "N3",
+          "description": "Batas retry otomatis 3 kali setiap 15 menit",
+          "primary": {
+            "dataset_id": "joss_synthetic",
+            "source_id": "tickets/TK-2026-002.md",
+            "version_id": "syn-joss-tk002-v1",
+            "char_start": 473,
+            "char_end": 526,
+            "quote": "batas retry otomatis tercatat 3 kali setiap 15 menit."
+          },
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "question_id": "Q-FR07-GENERIC",
+      "dataset_id": "generic_synthetic",
+      "category": "generic_non_academic",
+      "language": "id",
+      "answerability": "answerable",
+      "question": "Format dan batas waktu pengarsipan berkas operasional harian?",
+      "reference_answer": "Berkas operasional harian wajib diarsipkan dalam format TXT atau PDF digital sebelum pukul 17:00 WIB.",
+      "required_facts": [
+        {
+          "fact_id": "G1",
+          "description": "Format arsip TXT/PDF digital dan batas pukul 17:00 WIB",
+          "primary": {
+            "dataset_id": "generic_synthetic",
+            "source_id": "panduan_operasional.txt",
+            "version_id": "syn-generic-ops-v1",
+            "char_start": 92,
+            "char_end": 201,
+            "quote": "Seluruh berkas operasional harian wajib diarsipkan dalam format TXT atau PDF digital sebelum pukul 17:00 WIB."
+          },
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "question_id": "Q-FR07-VISUAL-LIMIT",
+      "dataset_id": "joss_synthetic",
+      "category": "visual_only_limitation",
+      "language": "id",
+      "answerability": "unanswerable",
+      "unanswerable_reason": "visual_only_without_alt_text",
+      "question": "Warna tombol simpan pada tangkapan layar menu konfigurasi adalah apa?",
+      "reference_answer": null,
+      "required_facts": []
+    },
+    {
+      "question_id": "Q-FR07-UNANS",
+      "dataset_id": "joss_synthetic",
+      "category": "out_of_scope_unanswerable",
+      "language": "id",
+      "answerability": "unanswerable",
+      "unanswerable_reason": "fact_absent_from_corpus",
+      "question": "Berapa tarif denda keterlambatan pengajuan per hari dalam rupiah?",
+      "reference_answer": null,
+      "required_facts": []
+    }
+  ],
+  "invalid_annotations_for_validation_check": [
+    {
+      "question_id": "Q-INVALID-NO-FACTS",
+      "dataset_id": "joss_synthetic",
+      "category": "invalid_fixture",
+      "language": "id",
+      "answerability": "answerable",
+      "question": "Pertanyaan berlabel dapat dijawab tetapi tanpa fakta wajib.",
+      "reference_answer": "Seharusnya ditolak oleh validator FR-07.1.",
+      "required_facts": []
+    },
+    {
+      "question_id": "Q-INVALID-BAD-SPAN",
+      "dataset_id": "joss_synthetic",
+      "category": "invalid_fixture",
+      "language": "id",
+      "answerability": "answerable",
+      "question": "Pertanyaan dengan rentang karakter terbalik.",
+      "reference_answer": "Seharusnya ditolak oleh validator FR-07.1.",
+      "required_facts": [
+        {
+          "fact_id": "BAD",
+          "description": "Rentang tidak valid char_start >= char_end",
+          "primary": {
+            "dataset_id": "joss_synthetic",
+            "source_id": "manual_prosedur_pengajuan.md",
+            "version_id": "syn-joss-manual-v1",
+            "char_start": 259,
+            "char_end": 164,
+            "quote": "invalid"
+          },
+          "alternatives": []
+        }
+      ]
+    }
+  ]
+}

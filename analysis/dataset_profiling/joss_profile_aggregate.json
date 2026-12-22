@@ -1,0 +1,1028 @@
+{
+  "schema_version": "1.1",
+  "generated_at_utc": "2026-12-22T11:30:22.560745+00:00",
+  "privacy_mode": "aggregate_only_no_raw_content_or_filenames",
+  "config_snapshot": {
+    "dataset_id": "joss",
+    "dataset_name": "Dokumentasi dan Tiket JOSS",
+    "adapter": "joss",
+    "recursive": true,
+    "allowed_extensions": [
+      ".docx",
+      ".md"
+    ],
+    "hash_algorithm": "sha256"
+  },
+  "identity_scheme": "dataset_id + relative POSIX source_id (local only; redacted from output)",
+  "scan_summary": {
+    "recursive": true,
+    "total_candidate_files_excluding_gitkeep": 485,
+    "gitkeep_ignored_count": 1,
+    "symlink_count": 0,
+    "unreadable_file_count": 0,
+    "directory_access_errors": 0,
+    "dotfiles_excluding_gitkeep": 0,
+    "os_hidden_attribute_files": 7,
+    "os_system_attribute_files": 0,
+    "os_hidden_attribute_by_extension": {
+      ".ini": 7
+    },
+    "unique_source_ids": 485,
+    "casefold_source_id_collisions": 0,
+    "directory_depth_distribution": {
+      "1": 15,
+      "2": 470
+    },
+    "directory_depth_by_doc_class": {
+      "docx_manual": {
+        "1": 7
+      },
+      "markdown_index": {
+        "1": 4
+      },
+      "markdown_ticket": {
+        "2": 467
+      },
+      "os_hidden_or_ini_metadata": {
+        "1": 4,
+        "2": 3
+      }
+    },
+    "relative_path_length_chars": {
+      "count": 485,
+      "total": 16191,
+      "min": 22,
+      "p10": 29.0,
+      "p25": 29.0,
+      "median": 36.0,
+      "mean": 33.38,
+      "p75": 37.0,
+      "p90": 37.0,
+      "p95": 37.0,
+      "max": 65
+    },
+    "paths_with_spaces": 7,
+    "paths_with_non_ascii": 0,
+    "anonymized_top_level_buckets": 4
+  },
+  "formats_and_config_alignment": {
+    "configured_allowed_extensions": [
+      ".docx",
+      ".md"
+    ],
+    "prior_boilerplate_extensions": [
+      ".pdf",
+      ".txt"
+    ],
+    "counts_by_normalized_extension": {
+      ".docx": 7,
+      ".ini": 7,
+      ".md": 471
+    },
+    "files_without_extension": 0,
+    "extension_case_mismatch_count": 0,
+    "vs_current_configured_extensions": {
+      "supported_count": 478,
+      "unsupported_count": 7
+    },
+    "vs_prior_boilerplate_extensions": {
+      "supported_count": 0,
+      "unsupported_count": 485
+    },
+    "counts_by_document_class": {
+      "docx_manual": 7,
+      "markdown_index": 4,
+      "markdown_ticket": 467,
+      "os_hidden_or_ini_metadata": 7
+    },
+    "empty_zero_byte_files_total": 0,
+    "empty_zero_byte_files_by_extension": {},
+    "other_extensions_counts": {
+      ".ini": 7
+    }
+  },
+  "size_distribution_bytes": {
+    "overall_all_candidates": {
+      "count": 485,
+      "total": 17976281,
+      "min": 352,
+      "p10": 903.6,
+      "p25": 1580.0,
+      "median": 2590.0,
+      "mean": 37064.5,
+      "p75": 3378.0,
+      "p90": 5525.6,
+      "p95": 8240.6,
+      "max": 5439439
+    },
+    "supported_only": {
+      "count": 478,
+      "total": 17973817,
+      "min": 486,
+      "p10": 953.6,
+      "p25": 1592.5,
+      "median": 2599.5,
+      "mean": 37602.13,
+      "p75": 3406.0,
+      "p90": 5594.9,
+      "p95": 8303.2,
+      "max": 5439439
+    },
+    "histogram_all_candidates": {
+      "1B_to_1KB": 60,
+      "1KB_to_10KB": 408,
+      "1MB_to_10MB": 6,
+      "100KB_to_1MB": 1,
+      "10KB_to_100KB": 10
+    },
+    "by_extension": {
+      ".docx": {
+        "count": 7,
+        "total": 16571429,
+        "min": 459963,
+        "p10": 885068.4,
+        "p25": 1539034.5,
+        "median": 1920402.0,
+        "mean": 2367347.0,
+        "p75": 2836778.0,
+        "p90": 4363550.2,
+        "p95": 4901494.6,
+        "max": 5439439
+      },
+      ".ini": {
+        "count": 7,
+        "total": 2464,
+        "min": 352,
+        "p10": 352.0,
+        "p25": 352.0,
+        "median": 352.0,
+        "mean": 352.0,
+        "p75": 352.0,
+        "p90": 352.0,
+        "p95": 352.0,
+        "max": 352
+      },
+      ".md": {
+        "count": 471,
+        "total": 1402388,
+        "min": 486,
+        "p10": 948.0,
+        "p25": 1586.0,
+        "median": 2590.0,
+        "mean": 2977.47,
+        "p75": 3344.5,
+        "p90": 5291.0,
+        "p95": 7156.0,
+        "max": 22265
+      }
+    }
+  },
+  "exact_duplicate_content_profiling_only": {
+    "hash_algorithm": "sha256",
+    "all_candidates_incl_unsupported": {
+      "total_hashed_files": 485,
+      "unique_content_hashes": 479,
+      "duplicate_hash_groups": 1,
+      "files_in_duplicate_groups": 7,
+      "excess_duplicate_copies": 6,
+      "duplicate_files_by_extension": {
+        ".ini": 7
+      },
+      "same_folder_duplicate_groups": 0,
+      "cross_folder_duplicate_groups": 1
+    },
+    "supported_extensions_only": {
+      "total_hashed_files": 478,
+      "unique_content_hashes": 478,
+      "duplicate_hash_groups": 0,
+      "files_in_duplicate_groups": 0,
+      "excess_duplicate_copies": 0,
+      "duplicate_files_by_extension": {},
+      "same_folder_duplicate_groups": 0,
+      "cross_folder_duplicate_groups": 0
+    },
+    "whitespace_normalized_text_duplicate_groups": 0
+  },
+  "anonymized_folder_breakdown": {
+    "subfolder_01": {
+      "total_files": 234,
+      "supported_files": 232,
+      "unsupported_files": 2,
+      "by_extension": {
+        ".docx": 7,
+        ".ini": 2,
+        ".md": 225
+      },
+      "by_doc_class": {
+        "docx_manual": 7,
+        "markdown_index": 1,
+        "markdown_ticket": 224,
+        "os_hidden_or_ini_metadata": 2
+      },
+      "size_bytes": {
+        "count": 234,
+        "total": 17025859,
+        "min": 352,
+        "p10": 737.2,
+        "p25": 1125.25,
+        "median": 1691.0,
+        "mean": 72760.08,
+        "p75": 2433.75,
+        "p90": 3594.1,
+        "p95": 5478.65,
+        "max": 5439439
+      },
+      "docx_media_entries": 451
+    },
+    "subfolder_02": {
+      "total_files": 234,
+      "supported_files": 232,
+      "unsupported_files": 2,
+      "by_extension": {
+        ".ini": 2,
+        ".md": 232
+      },
+      "by_doc_class": {
+        "markdown_index": 1,
+        "markdown_ticket": 231,
+        "os_hidden_or_ini_metadata": 2
+      },
+      "size_bytes": {
+        "count": 234,
+        "total": 917322,
+        "min": 352,
+        "p10": 2096.5,
+        "p25": 2618.5,
+        "median": 3020.0,
+        "mean": 3920.18,
+        "p75": 4414.25,
+        "p90": 6583.8,
+        "p95": 8461.75,
+        "max": 22265
+      },
+      "docx_media_entries": 0
+    },
+    "subfolder_03": {
+      "total_files": 10,
+      "supported_files": 9,
+      "unsupported_files": 1,
+      "by_extension": {
+        ".ini": 1,
+        ".md": 9
+      },
+      "by_doc_class": {
+        "markdown_index": 1,
+        "markdown_ticket": 8,
+        "os_hidden_or_ini_metadata": 1
+      },
+      "size_bytes": {
+        "count": 10,
+        "total": 24796,
+        "min": 352,
+        "p10": 838.0,
+        "p25": 1859.25,
+        "median": 2645.0,
+        "mean": 2479.6,
+        "p75": 2763.25,
+        "p90": 3887.4,
+        "p95": 4330.2,
+        "max": 4773
+      },
+      "docx_media_entries": 0
+    },
+    "subfolder_04": {
+      "total_files": 7,
+      "supported_files": 5,
+      "unsupported_files": 2,
+      "by_extension": {
+        ".ini": 2,
+        ".md": 5
+      },
+      "by_doc_class": {
+        "markdown_index": 1,
+        "markdown_ticket": 4,
+        "os_hidden_or_ini_metadata": 2
+      },
+      "size_bytes": {
+        "count": 7,
+        "total": 8304,
+        "min": 352,
+        "p10": 352.0,
+        "p25": 419.0,
+        "median": 1266.0,
+        "mean": 1186.29,
+        "p75": 1589.0,
+        "p90": 2173.2,
+        "p95": 2421.6,
+        "max": 2670
+      },
+      "docx_media_entries": 0
+    }
+  },
+  "markdown_profile": {
+    "all_markdown": {
+      "count": 471,
+      "utf8_valid_count": 471,
+      "bom_count": 0,
+      "null_byte_count": 0,
+      "replacement_char_count": 0,
+      "whitespace_only_count": 0,
+      "line_endings": {
+        "crlf": 471
+      },
+      "file_size_bytes": {
+        "count": 471,
+        "total": 1402388,
+        "min": 486,
+        "p10": 948.0,
+        "p25": 1586.0,
+        "median": 2590.0,
+        "mean": 2977.47,
+        "p75": 3344.5,
+        "p90": 5291.0,
+        "p95": 7156.0,
+        "max": 22265
+      },
+      "char_count": {
+        "count": 471,
+        "total": 1386503,
+        "min": 466,
+        "p10": 925.0,
+        "p25": 1558.0,
+        "median": 2561.0,
+        "mean": 2943.74,
+        "p75": 3315.5,
+        "p90": 5246.0,
+        "p95": 7102.0,
+        "max": 22015
+      },
+      "word_count": {
+        "count": 471,
+        "total": 219223,
+        "min": 63,
+        "p10": 148.0,
+        "p25": 250.0,
+        "median": 400.0,
+        "mean": 465.44,
+        "p75": 522.5,
+        "p90": 835.0,
+        "p95": 1099.0,
+        "max": 2968
+      },
+      "line_count": {
+        "count": 471,
+        "total": 15609,
+        "min": 20,
+        "p10": 23.0,
+        "p25": 27.0,
+        "median": 31.0,
+        "mean": 33.14,
+        "p75": 35.0,
+        "p90": 45.0,
+        "p95": 51.0,
+        "max": 249
+      },
+      "metadata_signals": {
+        "has_yaml_frontmatter": 0,
+        "has_h1_heading": 471,
+        "has_h2_heading": 471,
+        "has_h3_heading": 0,
+        "has_bold_kv_in_top_35_lines": 0,
+        "has_bullet_kv_in_top_35_lines": 471,
+        "has_plain_kv_in_top_35_lines": 4,
+        "has_iso_date": 467,
+        "has_iso_timestamp": 444,
+        "iso_timestamps_per_file": {
+          "count": 471,
+          "total": 6171,
+          "min": 0,
+          "p10": 4.0,
+          "p25": 8.0,
+          "median": 12.0,
+          "mean": 13.1,
+          "p75": 16.0,
+          "p90": 26.0,
+          "p95": 32.0,
+          "max": 72
+        },
+        "has_slash_date": 0,
+        "has_time_token": 467,
+        "has_doi": 0,
+        "has_ticket_code_in_top": 2,
+        "files_with_primary_code_pattern": 467,
+        "unique_primary_code_patterns": 467
+      },
+      "layout_signals": {
+        "h2_sections_per_file": {
+          "count": 471,
+          "total": 950,
+          "min": 2,
+          "p10": 2.0,
+          "p25": 2.0,
+          "median": 2.0,
+          "mean": 2.02,
+          "p75": 2.0,
+          "p90": 2.0,
+          "p95": 2.0,
+          "max": 4
+        },
+        "h3_sections_per_file": {
+          "count": 471,
+          "total": 0,
+          "min": 0,
+          "p10": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "mean": 0.0,
+          "p75": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "max": 0
+        },
+        "hr_separators_per_file": {
+          "count": 471,
+          "total": 0,
+          "min": 0,
+          "p10": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "mean": 0.0,
+          "p75": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "max": 0
+        },
+        "blockquote_lines_per_file": {
+          "count": 471,
+          "total": 0,
+          "min": 0,
+          "p10": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "mean": 0.0,
+          "p75": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "max": 0
+        },
+        "files_with_markdown_table": 0,
+        "files_with_code_fence": 0,
+        "files_with_unbalanced_code_fence": 0,
+        "files_with_image_ref": 0,
+        "total_image_refs": 0,
+        "files_with_html_tags": 2,
+        "files_with_numbers": 471,
+        "files_with_internal_md_links": 4,
+        "total_internal_md_links": 467,
+        "resolved_internal_md_links": 467,
+        "lines_with_internal_md_link_total": 467,
+        "non_empty_lines_total": 13250
+      },
+      "privacy_indicators": {
+        "files_with_email_pattern": 38,
+        "files_with_id_phone_pattern": 1,
+        "files_with_url_pattern": 133
+      },
+      "language_signals": {
+        "indonesian_dominant": 470,
+        "mixed_id_en": 1
+      }
+    },
+    "tickets_non_index": {
+      "count": 467,
+      "utf8_valid_count": 467,
+      "bom_count": 0,
+      "null_byte_count": 0,
+      "replacement_char_count": 0,
+      "whitespace_only_count": 0,
+      "line_endings": {
+        "crlf": 467
+      },
+      "file_size_bytes": {
+        "count": 467,
+        "total": 1359127,
+        "min": 488,
+        "p10": 957.8,
+        "p25": 1587.5,
+        "median": 2590.0,
+        "mean": 2910.34,
+        "p75": 3311.0,
+        "p90": 5216.6,
+        "p95": 6956.0,
+        "max": 17219
+      },
+      "char_count": {
+        "count": 467,
+        "total": 1343780,
+        "min": 467,
+        "p10": 933.6,
+        "p25": 1559.0,
+        "median": 2561.0,
+        "mean": 2877.47,
+        "p75": 3281.0,
+        "p90": 5165.2,
+        "p95": 6906.8,
+        "max": 17128
+      },
+      "word_count": {
+        "count": 467,
+        "total": 213384,
+        "min": 71,
+        "p10": 148.6,
+        "p25": 251.0,
+        "median": 400.0,
+        "mean": 456.93,
+        "p75": 520.5,
+        "p90": 823.6,
+        "p95": 1073.1,
+        "max": 2780
+      },
+      "line_count": {
+        "count": 467,
+        "total": 15072,
+        "min": 20,
+        "p10": 23.0,
+        "p25": 27.0,
+        "median": 31.0,
+        "mean": 32.27,
+        "p75": 35.0,
+        "p90": 45.0,
+        "p95": 51.0,
+        "max": 91
+      },
+      "metadata_signals": {
+        "has_yaml_frontmatter": 0,
+        "has_h1_heading": 467,
+        "has_h2_heading": 467,
+        "has_h3_heading": 0,
+        "has_bold_kv_in_top_35_lines": 0,
+        "has_bullet_kv_in_top_35_lines": 467,
+        "has_plain_kv_in_top_35_lines": 0,
+        "has_iso_date": 467,
+        "has_iso_timestamp": 444,
+        "iso_timestamps_per_file": {
+          "count": 467,
+          "total": 6171,
+          "min": 0,
+          "p10": 4.0,
+          "p25": 8.0,
+          "median": 12.0,
+          "mean": 13.21,
+          "p75": 16.0,
+          "p90": 26.0,
+          "p95": 32.0,
+          "max": 72
+        },
+        "has_slash_date": 0,
+        "has_time_token": 467,
+        "has_doi": 0,
+        "has_ticket_code_in_top": 2,
+        "files_with_primary_code_pattern": 467,
+        "unique_primary_code_patterns": 467
+      },
+      "layout_signals": {
+        "h2_sections_per_file": {
+          "count": 467,
+          "total": 934,
+          "min": 2,
+          "p10": 2.0,
+          "p25": 2.0,
+          "median": 2.0,
+          "mean": 2.0,
+          "p75": 2.0,
+          "p90": 2.0,
+          "p95": 2.0,
+          "max": 2
+        },
+        "h3_sections_per_file": {
+          "count": 467,
+          "total": 0,
+          "min": 0,
+          "p10": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "mean": 0.0,
+          "p75": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "max": 0
+        },
+        "hr_separators_per_file": {
+          "count": 467,
+          "total": 0,
+          "min": 0,
+          "p10": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "mean": 0.0,
+          "p75": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "max": 0
+        },
+        "blockquote_lines_per_file": {
+          "count": 467,
+          "total": 0,
+          "min": 0,
+          "p10": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "mean": 0.0,
+          "p75": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "max": 0
+        },
+        "files_with_markdown_table": 0,
+        "files_with_code_fence": 0,
+        "files_with_unbalanced_code_fence": 0,
+        "files_with_image_ref": 0,
+        "total_image_refs": 0,
+        "files_with_html_tags": 2,
+        "files_with_numbers": 467,
+        "files_with_internal_md_links": 0,
+        "total_internal_md_links": 0,
+        "resolved_internal_md_links": 0,
+        "lines_with_internal_md_link_total": 0,
+        "non_empty_lines_total": 12737
+      },
+      "privacy_indicators": {
+        "files_with_email_pattern": 37,
+        "files_with_id_phone_pattern": 1,
+        "files_with_url_pattern": 133
+      },
+      "language_signals": {
+        "indonesian_dominant": 466,
+        "mixed_id_en": 1
+      }
+    },
+    "index_like": {
+      "count": 4,
+      "utf8_valid_count": 4,
+      "bom_count": 0,
+      "null_byte_count": 0,
+      "replacement_char_count": 0,
+      "whitespace_only_count": 0,
+      "line_endings": {
+        "crlf": 4
+      },
+      "file_size_bytes": {
+        "count": 4,
+        "total": 43261,
+        "min": 486,
+        "p10": 607.8,
+        "p25": 790.5,
+        "median": 10255.0,
+        "mean": 10815.25,
+        "p75": 20279.75,
+        "p90": 21470.9,
+        "p95": 21867.95,
+        "max": 22265
+      },
+      "char_count": {
+        "count": 4,
+        "total": 42723,
+        "min": 466,
+        "p10": 586.3,
+        "p25": 766.75,
+        "median": 10121.0,
+        "mean": 10680.75,
+        "p75": 20035.0,
+        "p90": 21223.0,
+        "p95": 21619.0,
+        "max": 22015
+      },
+      "word_count": {
+        "count": 4,
+        "total": 5839,
+        "min": 63,
+        "p10": 80.1,
+        "p25": 105.75,
+        "median": 1404.0,
+        "mean": 1459.75,
+        "p75": 2758.0,
+        "p90": 2884.0,
+        "p95": 2926.0,
+        "max": 2968
+      },
+      "line_count": {
+        "count": 4,
+        "total": 537,
+        "min": 20,
+        "p10": 21.5,
+        "p25": 23.75,
+        "median": 134.0,
+        "mean": 134.25,
+        "p75": 244.5,
+        "p90": 247.2,
+        "p95": 248.1,
+        "max": 249
+      },
+      "metadata_signals": {
+        "has_yaml_frontmatter": 0,
+        "has_h1_heading": 4,
+        "has_h2_heading": 4,
+        "has_h3_heading": 0,
+        "has_bold_kv_in_top_35_lines": 0,
+        "has_bullet_kv_in_top_35_lines": 4,
+        "has_plain_kv_in_top_35_lines": 4,
+        "has_iso_date": 0,
+        "has_iso_timestamp": 0,
+        "iso_timestamps_per_file": {
+          "count": 4,
+          "total": 0,
+          "min": 0,
+          "p10": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "mean": 0.0,
+          "p75": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "max": 0
+        },
+        "has_slash_date": 0,
+        "has_time_token": 0,
+        "has_doi": 0,
+        "has_ticket_code_in_top": 0,
+        "files_with_primary_code_pattern": 0,
+        "unique_primary_code_patterns": 0
+      },
+      "layout_signals": {
+        "h2_sections_per_file": {
+          "count": 4,
+          "total": 16,
+          "min": 4,
+          "p10": 4.0,
+          "p25": 4.0,
+          "median": 4.0,
+          "mean": 4.0,
+          "p75": 4.0,
+          "p90": 4.0,
+          "p95": 4.0,
+          "max": 4
+        },
+        "h3_sections_per_file": {
+          "count": 4,
+          "total": 0,
+          "min": 0,
+          "p10": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "mean": 0.0,
+          "p75": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "max": 0
+        },
+        "hr_separators_per_file": {
+          "count": 4,
+          "total": 0,
+          "min": 0,
+          "p10": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "mean": 0.0,
+          "p75": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "max": 0
+        },
+        "blockquote_lines_per_file": {
+          "count": 4,
+          "total": 0,
+          "min": 0,
+          "p10": 0.0,
+          "p25": 0.0,
+          "median": 0.0,
+          "mean": 0.0,
+          "p75": 0.0,
+          "p90": 0.0,
+          "p95": 0.0,
+          "max": 0
+        },
+        "files_with_markdown_table": 0,
+        "files_with_code_fence": 0,
+        "files_with_unbalanced_code_fence": 0,
+        "files_with_image_ref": 0,
+        "total_image_refs": 0,
+        "files_with_html_tags": 0,
+        "files_with_numbers": 4,
+        "files_with_internal_md_links": 4,
+        "total_internal_md_links": 467,
+        "resolved_internal_md_links": 467,
+        "lines_with_internal_md_link_total": 467,
+        "non_empty_lines_total": 513
+      },
+      "privacy_indicators": {
+        "files_with_email_pattern": 1,
+        "files_with_id_phone_pattern": 0,
+        "files_with_url_pattern": 0
+      },
+      "language_signals": {
+        "indonesian_dominant": 4
+      }
+    },
+    "index_to_ticket_linkage": {
+      "non_index_markdown_count": 467,
+      "unique_targets_resolved_from_indices": 467,
+      "non_index_tickets_referenced_by_indices": 467,
+      "unreferenced_non_index_tickets": 0
+    }
+  },
+  "docx_profile": {
+    "count": 7,
+    "valid_zip_count": 7,
+    "has_document_xml_count": 7,
+    "xml_parse_error_count": 0,
+    "file_size_bytes": {
+      "count": 7,
+      "total": 16571429,
+      "min": 459963,
+      "p10": 885068.4,
+      "p25": 1539034.5,
+      "median": 1920402.0,
+      "mean": 2367347.0,
+      "p75": 2836778.0,
+      "p90": 4363550.2,
+      "p95": 4901494.6,
+      "max": 5439439
+    },
+    "char_count": {
+      "count": 7,
+      "total": 89860,
+      "min": 3170,
+      "p10": 5234.0,
+      "p25": 8753.5,
+      "median": 11355.0,
+      "mean": 12837.14,
+      "p75": 14181.5,
+      "p90": 21181.4,
+      "p95": 25323.2,
+      "max": 29465
+    },
+    "word_count": {
+      "count": 7,
+      "total": 12901,
+      "min": 450,
+      "p10": 754.2,
+      "p25": 1265.5,
+      "median": 1576.0,
+      "mean": 1843.0,
+      "p75": 2032.5,
+      "p90": 3058.6,
+      "p95": 3668.8,
+      "max": 4279
+    },
+    "paragraph_count": {
+      "count": 7,
+      "total": 2290,
+      "min": 91,
+      "p10": 154.6,
+      "p25": 221.5,
+      "median": 295.0,
+      "mean": 327.14,
+      "p75": 339.5,
+      "p90": 538.4,
+      "p95": 660.2,
+      "max": 782
+    },
+    "non_empty_paragraph_count": {
+      "count": 7,
+      "total": 1737,
+      "min": 70,
+      "p10": 121.0,
+      "p25": 167.0,
+      "median": 215.0,
+      "mean": 248.14,
+      "p75": 243.5,
+      "p90": 411.4,
+      "p95": 521.2,
+      "max": 631
+    },
+    "heading_paragraph_count": {
+      "count": 7,
+      "total": 155,
+      "min": 11,
+      "p10": 14.0,
+      "p25": 18.0,
+      "median": 21.0,
+      "mean": 22.14,
+      "p75": 22.0,
+      "p90": 31.0,
+      "p95": 37.0,
+      "max": 43
+    },
+    "list_paragraph_count": {
+      "count": 7,
+      "total": 442,
+      "min": 15,
+      "p10": 25.2,
+      "p25": 33.0,
+      "median": 46.0,
+      "mean": 63.14,
+      "p75": 50.0,
+      "p90": 117.8,
+      "p95": 166.4,
+      "max": 215
+    },
+    "table_count": {
+      "count": 7,
+      "total": 14,
+      "min": 2,
+      "p10": 2.0,
+      "p25": 2.0,
+      "median": 2.0,
+      "mean": 2.0,
+      "p75": 2.0,
+      "p90": 2.0,
+      "p95": 2.0,
+      "max": 2
+    },
+    "nested_table_total": 0,
+    "table_row_total": 73,
+    "merged_horizontal_cells_total": 0,
+    "merged_vertical_cells_total": 0,
+    "media_entries": {
+      "count": 7,
+      "total": 451,
+      "min": 16,
+      "p10": 29.8,
+      "p25": 41.5,
+      "median": 51.0,
+      "mean": 64.43,
+      "p75": 64.0,
+      "p90": 112.4,
+      "p95": 142.7,
+      "max": 173
+    },
+    "media_extensions": {
+      ".png": 448,
+      ".jpeg": 3
+    },
+    "drawing_references_total": 703,
+    "pict_references_total": 59,
+    "docpr_total": 703,
+    "images_with_alt_text_total": 43,
+    "textbox_total": 38,
+    "tracked_insertions_total": 0,
+    "tracked_deletions_total": 0,
+    "files_with_headers": 7,
+    "files_with_footers": 7,
+    "files_with_footnotes": 7,
+    "files_with_comments": 0,
+    "core_metadata_presence_counts": {
+      "title": 7,
+      "creator": 7,
+      "last_modified_by": 7,
+      "created": 7,
+      "modified": 7,
+      "subject": 3
+    },
+    "cached_app_pages_non_authoritative": {
+      "count": 7,
+      "total": 184,
+      "min": 7,
+      "p10": 11.2,
+      "p25": 17.5,
+      "median": 23.0,
+      "mean": 26.29,
+      "p75": 29.0,
+      "p90": 45.4,
+      "p95": 53.2,
+      "max": 61
+    },
+    "cached_app_words_non_authoritative": {
+      "count": 7,
+      "total": 18144,
+      "min": 678,
+      "p10": 1160.4,
+      "p25": 1802.0,
+      "median": 2161.0,
+      "mean": 2592.0,
+      "p75": 2721.0,
+      "p90": 4339.0,
+      "p95": 5299.0,
+      "max": 6259
+    },
+    "files_with_numbers": 7,
+    "files_with_doi": 0,
+    "privacy_indicators": {
+      "files_with_email_pattern": 0,
+      "files_with_id_phone_pattern": 0,
+      "files_with_url_pattern": 4
+    },
+    "language_signals": {
+      "indonesian_dominant": 7
+    }
+  },
+  "pdf_profile": {
+    "count": 0,
+    "visual_inspection_needed": false,
+    "valid_pdf_header_count": 0,
+    "suspected_scanned_count": 0,
+    "encrypted_count": 0,
+    "has_font_marker_count": 0,
+    "has_image_marker_count": 0
+  }
+}

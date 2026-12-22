@@ -8,7 +8,7 @@ Pondasi codebase untuk sistem **Retrieval-Augmented Generation (RAG)** yang modu
 
 **Modular RAG** dirancang sebagai *modular monolith* berbasis Python dan PostgreSQL agar satu pipeline inti dapat menangani berbagai koleksi dokumen dengan struktur, domain, dan metadata yang berbeda.
 
-Dataset **Journal of Open Source Software (JOSS)** digunakan sebagai dataset pilot pertama. Namun, seluruh aturan khusus JOSS diisolasi sepenuhnya di dalam adapter (`JOSSAdapter`), sehingga penambahan dataset baru dengan format yang sudah didukung cukup dilakukan melalui file konfigurasi YAML tanpa mengubah logika inti pipeline.
+Pilot **Dokumentasi dan Tiket JOSS** menggunakan Markdown dan DOCX. Aturan penamaan ekspor berada di `JOSSAdapter`. Koleksi umum menggunakan `GenericAdapter` dengan contoh konfigurasi PDF dan TXT.
 
 ---
 
@@ -45,10 +45,10 @@ Pipeline jangka panjang terdiri dari 12 tahap:
 - Manajemen konfigurasi terpisah antara infrastruktur (`Settings`) dan dataset (`DatasetPipelineConfig`).
 - Koneksi SQLAlchemy 2.x sinkron (Psycopg 3), 5 tabel ORM inti, dan migrasi awal Alembic.
 - Kontrak data Pydantic v2 (`SourceDocument`, enum status, `IngestionResult`, `IngestionReport`).
-- Skeleton ter-type (*typed skeletons*) untuk seluruh modul ingestion tahap 1–4 (`NotImplementedError` untuk alur bisnis yang belum diimplementasikan).
+- Inventaris file lokal, adapter generic dan JOSS, serta validasi file terpisah. Hashing, penyimpanan raw, dan registry masih berupa kerangka.
 - CLI dasar berbasis Typer serta automated test suite (unit test & integration test terisolasi).
 
-> **Catatan:** Logika bisnis lengkap ingestion (scanning file, validasi isi, hashing streaming, penyalinan file raw, dan orkestrasi change detection) serta seluruh tahap hilir (parsing, chunking, embedding, indexing, retrieval, generation, evaluation) **belum diimplementasikan** pada fase boilerplate ini.
+> Pemindaian dan validasi file tersedia melalui adapter. CLI ingestion, hashing, penyimpanan raw dan pemrosesan hilir belum diimplementasikan. Lihat [M0](docs/milestones/M0.md) dan [M1](docs/milestones/M1.md) untuk cakupan pengujian.
 
 ---
 
@@ -161,7 +161,11 @@ flowchart LR
 │   ├── test_cli.py
 │   ├── test_config.py
 │   ├── test_database.py
-│   └── test_schemas.py
+│   ├── test_discovery.py
+│   ├── test_evaluation_fixtures.py
+│   ├── test_joss_adapter.py
+│   ├── test_schemas.py
+│   └── test_validation.py
 ├── .env.example
 ├── .gitignore
 ├── .python-version
@@ -183,9 +187,9 @@ flowchart LR
 | `rag.core.database` | Inisialisasi `Engine` SQLAlchemy 2.x + Psycopg 3, `sessionmaker`, context manager transaksi `session_scope`, serta health check `SELECT 1`. |
 | `rag.models.*` | Definisi 5 tabel ORM (`Dataset`, `Document`, `DocumentVersion`, `IngestionRun`, `IngestionItem`) dengan constraint, relasi, dan indeks tanpa cascade delete destruktif. |
 | `rag.ingestion.schemas` | Kontrak data Pydantic v2 (`SourceDocument`, `IngestionResult`, `IngestionReport`) dan enum (`ChangeType`, `IngestionRunStatus`, `IngestionItemStatus`). |
-| `rag.ingestion.adapters.*` | Kontrak `BaseAdapter`, mapping `ADAPTER_REGISTRY` + factory `get_adapter`, serta skeleton `GenericAdapter` dan `JOSSAdapter`. |
-| `rag.ingestion.discovery` | Skeleton fungsi `discover_local_files` untuk pemindaian direktori lokal. |
-| `rag.ingestion.validation` | Skeleton fungsi `validate_document` untuk validasi ekstensi, keberadaan, ukuran, dan metadata file. |
+| `rag.ingestion.adapters.*` | `get_adapter` memilih `GenericAdapter` atau `JOSSAdapter` sesuai konfigurasi. |
+| `rag.ingestion.discovery` | `discover_local_files` memindai direktori secara deterministik sesuai `recursive` dan melewati `.gitkeep`. |
+| `rag.ingestion.validation` | `validate_document` memeriksa ekstensi, akses baca, ukuran, dan metadata file. |
 | `rag.ingestion.hashing` | Skeleton fungsi `calculate_file_hash` untuk streaming SHA-256. |
 | `rag.ingestion.storage` | Skeleton `LocalRawStorage` untuk manajemen salinan dokumen mentah berversi yang *immutable*. |
 | `rag.ingestion.repository` | Skeleton `IngestionRepository` untuk mengisolasi seluruh operasi SQLAlchemy terhadap tabel ingestion. |
@@ -294,7 +298,19 @@ uv run alembic current
 Konfigurasi setiap dataset didefinisikan dalam file YAML terpisah di `configs/datasets/`:
 
 - `configs/datasets/generic.yaml` — contoh konfigurasi untuk koleksi dokumen umum (`adapter: generic`).
-- `configs/datasets/joss.yaml` — contoh konfigurasi untuk dataset pilot JOSS (`adapter: joss`).
+- `configs/datasets/joss.yaml` — dokumentasi dan tiket JOSS (`.md`, `.docx`).
+
+Gunakan `get_adapter(config).discover()` untuk memperoleh inventaris lengkap, termasuk file kosong dan format yang tidak didukung. Identitas sumber adalah pasangan `dataset_id` dan `source_id` (path relatif dengan pemisah `/`). Panggil `validate_document(document, config.ingestion.allowed_extensions)` untuk setiap kandidat. Kegagalan pemindaian direktori berarti inventaris belum lengkap. Jangan menyimpulkan bahwa file yang belum terlihat telah dihapus.
+
+Adapter JOSS mengisi `product` dari folder pertama dan `document_type` dari pola berikut. Jalur lain tetap terdaftar tanpa klasifikasi JOSS.
+
+| Pola | Jenis | Metadata tambahan |
+| --- | --- | --- |
+| `<produk>/tickets/<angka>.md` | `ticket` | `ticket_code` berupa teks agar nol awal tetap tersimpan |
+| `<produk>/index.md` | `index` | — |
+| `<produk>/<nama>.docx` | `manual` | — |
+
+Validasi konfigurasi hanya memeriksa struktur dan aturan konfigurasi. Pemeriksaan file ini belum mencakup parsing atau penyimpanan.
 
 Contoh struktur (`configs/datasets/generic.yaml`):
 
@@ -536,8 +552,8 @@ uv run ruff format --check .
 | Kontrak Data (`rag.ingestion.schemas`) | **Implemented** | Pydantic v2 models & enums lengkap |
 | CLI (`rag.cli`) | **Implemented** | `validate-config`, `db-check`, dan placeholder `ingest` |
 | Automated Tests (`tests/`) | **Implemented** | Unit tests + isolated PostgreSQL integration tests |
-| Adapter (`GenericAdapter`, `JOSSAdapter`) | **Skeleton** | Kontrak & factory selesai; `discover()` melempar `NotImplementedError` |
-| Discovery, Validation, Hashing (`discovery.py`, `validation.py`, `hashing.py`) | **Skeleton** | Signature & docstring siap; melempar `NotImplementedError` |
+| Adapter, discovery, validation | **Implemented** | Inventaris lokal dan validasi per file untuk generic dan JOSS |
+| Hashing | **Skeleton** | Belum diimplementasikan |
 | Raw Storage (`LocalRawStorage`) | **Skeleton** | Signature & konvensi path siap; melempar `NotImplementedError` |
 | Repository (`IngestionRepository`) & Pipeline (`IngestionPipeline`) | **Skeleton** | Signature & constructor injection siap; melempar `NotImplementedError` |
 | Parsing, Preprocessing, Chunking, Embedding, Indexing, Retrieval, Generation, Evaluation | **Future** | Belum dibuat pada tahap pondasi ini |
@@ -548,8 +564,7 @@ uv run ruff format --check .
 
 Implementasi tahap selanjutnya dilakukan secara inkremental per komponen beserta unit/integration test masing-masing:
 
-1. **File Discovery, Validation, dan Streaming Hashing**: Implementasi `discover_local_files`, `validate_document`, dan `calculate_file_hash` beserta unit test.
-2. **Dataset Adapters**: Implementasi `GenericAdapter.discover()` terlebih dahulu untuk koleksi umum, diikuti `JOSSAdapter.discover()` berdasarkan profil aktual dataset pilot JOSS.
-3. **Managed Raw Storage**: Implementasi `LocalRawStorage` dengan penulisan atomik/verifikasi hash dan pembersihan file parsial.
-4. **Document Registry Repository**: Implementasi seluruh metode SQLAlchemy pada `IngestionRepository` dengan uji integrasi PostgreSQL.
-5. **Ingestion Pipeline & CLI `ingest`**: Menghubungkan seluruh komponen pada `IngestionPipeline.run()` termasuk aturan change detection, deletion safety, dan laporan `IngestionReport`.
+1. **Streaming Hashing** — Implementasi `calculate_file_hash` beserta unit test.
+2. **Managed Raw Storage**: Implementasi `LocalRawStorage` dengan penulisan atomik/verifikasi hash dan pembersihan file parsial.
+3. **Document Registry Repository**: Implementasi seluruh metode SQLAlchemy pada `IngestionRepository` dengan uji integrasi PostgreSQL.
+4. **Ingestion Pipeline & CLI `ingest`**: Menghubungkan seluruh komponen pada `IngestionPipeline.run()` termasuk aturan change detection, deletion safety, dan laporan `IngestionReport`.
