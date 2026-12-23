@@ -23,7 +23,6 @@ class Dataset(Base):
 
     dataset_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    adapter: Mapped[str] = mapped_column(String(64), nullable=False)
     configuration: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

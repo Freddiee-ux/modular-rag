@@ -14,7 +14,7 @@ Acuan pengembangan adalah [PRD v0.3](PRD.md) dan [kriteria penerimaan R1](Functi
 
 ## Urutan pengerjaan R1
 
-M0 dan M1 memiliki [laporan awal](docs/milestones/M0.md) dan [hasil inventaris](docs/milestones/M1.md). Anotasi asli dan pengujian ulang jalur umum masih terbuka. Setelah M2, ikat anotasi ke versi raw. Uji format satu per satu melalui pipeline yang sama.
+M0 dan M1 memiliki [laporan awal](docs/milestones/M0.md) dan [hasil inventaris](docs/milestones/M1.md). Anotasi asli masih terbuka dan perlu diikat ke versi raw setelah M2. Uji format satu per satu melalui pipeline yang sama.
 
 | Tahap | Pekerjaan dan keluaran | Uji penerimaan |
 |---|---|---|
@@ -26,14 +26,31 @@ M0 dan M1 memiliki [laporan awal](docs/milestones/M0.md) dan [hasil inventaris](
 | M5 · FR-06 | Tambahkan pgvector dan chunks.embedding. Verifikasi manifest sebelum publikasi. Uji BM25 dan dense secara mandiri pada satu dataset terpilih per pencarian. | BM25 berjalan tanpa encoder. Tolak model yang tidak cocok. E03 memakai ID chunk identik. Bedakan hasil kosong, indeks gagal dan cakupan tertinggal. Singkirkan versi nonaktif dan sumber tanpa izin. |
 | M6 · FR-07–09 | Lengkapi evaluate dan compare. Simpan snapshot, versi anotasi, konfigurasi, kode, perangkat, hasil per query dan biaya. Uji koleksi generic berizin dengan bukti yang diketahui lalu ulangi JOSS. | Hasil lama bisa dibandingkan tanpa model. Tandai run tidak setara, laporkan regresi dan pastikan tidak ada kebocoran antarkoleksi. |
 
-### Penyesuaian M1 dan langkah M2 yang belum dilaksanakan
+### Lingkup penyesuaian M1 dan implementasi M2
 
 1. **Konfigurasi.** Hilangkan kewajiban dataset.adapter dari YAML, validasi, CLI dan model datasets. Migrasikan skema yang sudah terpasang tanpa membuang riwayat. Pertahankan kemampuan membaca snapshot lama. Periksa konflik direktori antar-dataset.
-2. **Inventaris.** Gunakan discover_local_files dan SourceDocument untuk setiap dataset. Pensiunkan pemilihan GenericAdapter/JOSSAdapter dan registrasinya setelah tes pengganti tersedia. Ganti tes klasifikasi produk dengan uji dua nama dataset, folder bebas dan file identik. Simpan analisis khusus korpus di analysis/ atau evaluation/. Kegagalan membaca satu file mempertahankan identitasnya. Pemindaian terputus membatalkan penentuan dokumen hilang.
+2. **Inventaris.** Gunakan `discover_local_files` dan `SourceDocument` untuk setiap dataset tanpa pemilihan adapter. Uji folder bebas dan validasi lintas dataset. Simpan analisis khusus korpus di analysis/ atau evaluation/. Kegagalan membaca satu file mempertahankan identitasnya. Pemindaian terputus membatalkan penentuan dokumen hilang.
 3. **Registry dan raw.** Uji upgrade, downgrade, upgrade pada database sekali pakai. Tambahkan pembacaan identitas aktif per dataset untuk rekonsiliasi. Catat run sebelum transaksi per item. Salin ke file sementara, verifikasi hash, terbitkan tanpa menimpa versi lama. Rekam kegagalan sesudah rollback. Periksa file tanpa referensi sebelum retry.
 4. **Pipeline dan CLI.** Hubungkan komponen setelah tes per bagian lulus. Uji perubahan pada salinan sementara. Pastikan file gagal validasi tidak dianggap hilang, scan terputus tidak menonaktifkan dokumen dan laporan memisahkan deleted dari discovered. Ganti tes placeholder CLI saat ingest benar-benar berfungsi.
 
 Setiap perubahan menjalankan `uv run pytest -m "not integration"`, `uv run ruff check .` dan `uv run ruff format --check .`. Mulai M2, jalankan juga `uv run pytest -m integration` dengan RAG_TEST_DATABASE_URL khusus pengujian dan periksa jumlah tes yang benar-benar dieksekusi.
+
+### Pembagian tugas subagent untuk FR-01 dan M2
+
+| Urutan | Pemilik dan file | Hasil yang harus diserahkan |
+|---|---|---|
+| 1A · Konfigurasi dan inventaris | Subagent A · `core/config.py`, `configs/datasets/`, discovery, adapter, ekspor ingestion, CLI lama, skeleton pipeline dan tes terkait | YAML kedua dataset tanpa `adapter`. Satu jalur membuat `SourceDocument` dari file lokal, dengan identitas relatif yang sama untuk inventaris folder dan impor tunggal. Pertahankan urutan, filter rekursi dan penanganan akses. Sediakan validasi overlap sumber dan raw antar-konfigurasi. |
+| 1B · Hash dan raw | Subagent B · `ingestion/hashing.py`, `ingestion/storage.py` dan tes komponennya | SHA-256 streaming, salinan sementara dalam penyimpanan raw, verifikasi hash sebelum publikasi, perlindungan terhadap path di luar raw, dan kegagalan yang tidak menimpa versi lama. Uji kegagalan penyalinan dan hash berbeda. |
+| 2 · Migrasi dan registry | Subagent C · `models/dataset.py`, revisi Alembic baru, `ingestion/repository.py` dan tes PostgreSQL terkait | Hapus kolom adapter lewat migrasi baru. Pertahankan snapshot dan riwayat lama, uji upgrade dari skema berisi data, downgrade dan upgrade ulang. Sediakan pencatatan run/item, versi, pencarian identitas aktif, dan penolakan relasi lintas dataset atau versi yang salah. |
+| 3 · Pipeline dan CLI | Subagent D · `ingestion/pipeline.py`, `rag/cli.py` dan tes pipeline dan CLI setelah serah terima A | Hubungkan impor satu file dan sinkronisasi folder melalui proses per file yang sama. Terapkan satu penulis per dataset, periksa konflik direktori sebelum menulis, catat kegagalan setelah rollback, dan terbitkan laporan yang membedakan file ditemukan dari dokumen dinonaktifkan. |
+
+A dan B berjalan paralel. C mulai setelah kontrak konfigurasi dan perubahan A terintegrasi. D mulai setelah A, B dan C terintegrasi. Lead menyepakati kontrak berikut sebelum pembagian tugas, meninjau setiap diff dan memegang pembaruan dokumentasi. Tiap agen mengembalikan daftar file, hasil tes aktual dan kendala. Pengujian integrasi yang berjalan bersamaan memakai database uji terpisah.
+
+- **Identitas dan cakupan.** Gunakan pasangan `(dataset_id, source_id)` dan path relatif dengan pemisah `/`. Untuk impor tunggal, validasi path berada di sumber dataset. Untuk sinkronisasi, hanya rekonsiliasi dokumen dalam cakupan inventaris yang berhasil dipindai. Catat file yang ditemukan sebelum validasi. Cakupan pembanding mencakup akar sumber dan pengaturan rekursi agar perubahan konfigurasi tidak memicu penonaktifan yang keliru.
+- **Transaksi dan penyimpanan.** Pipeline mengendalikan batas transaksi, repository menjalankan operasi database. Catat run sebelum transaksi per item. Salin dan verifikasi raw sebelum versi dicatat siap. Jika hasil commit tidak pasti, periksa referensi database sebelum membersihkan file final. Retry harus dapat melanjutkan tanpa menimpa versi lama atau menambah versi duplikat.
+- **Penerimaan.** Lead menguji FR-01 dengan dua konfigurasi tanpa adapter, direktori sumber dan raw yang tumpang tindih, serta hasil inventaris dan validasi yang setara. Untuk FR-02, uji impor awal, pengulangan, revisi, penonaktifan, aktivasi kembali, dua identitas dengan isi sama, serta kegagalan scan, salin, hash dan transaksi. Jalankan tes integrasi pada PostgreSQL 16 terisolasi dan cek bahwa tes benar-benar berjalan. Parsing dan pengujian hasil pencarian mengikuti milestone masing-masing.
+
+**Hasil verifikasi M2.** 146 tes non-integrasi dan 23 tes integrasi PostgreSQL 16 lulus. Uji CLI dengan dua dataset sintetis memverifikasi impor, pengulangan, revisi, penonaktifan, aktivasi kembali dan isolasi dataset. Uji integrasi juga mencakup upgrade dari skema lama, kegagalan pemindaian, kegagalan transaksi dan penolakan penulis kedua untuk dataset yang sama.
 
 ## Keputusan rilis
 

@@ -1,7 +1,6 @@
 dataset:
   id: generic
   name: General Documents
-  adapter: generic
 
 source:
   type: local

@@ -10,7 +10,12 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from rag.core.config import DatasetPipelineConfig, Settings, load_dataset_config
+from rag.core.config import (
+    DatasetPipelineConfig,
+    Settings,
+    load_dataset_config,
+    validate_dataset_paths,
+)
 from rag.core.logging import configure_logging
 
 
@@ -19,7 +24,6 @@ def _valid_dataset_payload(**overrides: Any) -> dict[str, Any]:
         "dataset": {
             "id": "sample_docs",
             "name": "Sample Documents",
-            "adapter": "generic",
         },
         "source": {
             "type": "local",
@@ -46,7 +50,6 @@ def test_load_valid_generic_config(project_root: Path) -> None:
 
     assert config.dataset.id == "generic"
     assert config.dataset.name == "General Documents"
-    assert config.dataset.adapter == "generic"
     assert config.source.type == "local"
     assert config.source.recursive is True
     assert config.source.path == (project_root / "data" / "sources" / "generic").resolve()
@@ -61,7 +64,6 @@ def test_load_valid_joss_config(project_root: Path) -> None:
     assert config.dataset.id == "joss"
     assert config.dataset.name == "Dokumentasi dan Tiket JOSS"
     assert config.ingestion.allowed_extensions == [".md", ".docx"]
-    assert config.dataset.adapter == "generic"
     assert config.source.path == (project_root / "data" / "sources" / "joss").resolve()
     assert config.storage.raw_path == (project_root / "data" / "raw" / "joss").resolve()
 
@@ -172,6 +174,17 @@ def test_overlapping_source_and_storage_directories_rejected(
 
     with pytest.raises(ValidationError, match="must not be identical or nested"):
         load_dataset_config(config_path)
+
+
+def test_raw_directory_cannot_overlap_another_dataset_source(
+    project_root: Path,
+) -> None:
+    generic = load_dataset_config(project_root / "configs/datasets/generic.yaml")
+    joss = load_dataset_config(project_root / "configs/datasets/joss.yaml")
+    validate_dataset_paths([generic, joss])
+    joss.storage.raw_path = generic.source.path / "managed"
+    with pytest.raises(ValueError, match="Dataset paths overlap"):
+        validate_dataset_paths([generic, joss])
 
 
 def test_settings_constructs_safe_url_and_hides_password(monkeypatch: pytest.MonkeyPatch) -> None:

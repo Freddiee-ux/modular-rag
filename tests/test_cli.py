@@ -45,7 +45,7 @@ def test_cli_validate_config_invalid_file_fails(
     bad_config = write_yaml(
         "invalid.yaml",
         {
-            "dataset": {"id": "BAD ID", "name": "Bad", "adapter": "generic"},
+            "dataset": {"id": "BAD ID", "name": "Bad"},
             "source": {"type": "s3", "path": "data/sources/bad"},
             "ingestion": {"allowed_extensions": [".pdf"]},
             "storage": {"raw_path": "data/raw/bad"},
@@ -67,14 +67,18 @@ def test_cli_validate_config_missing_file_fails(tmp_path: Path) -> None:
     assert "Configuration validation failed" in result.output
 
 
-def test_cli_ingest_reports_unimplemented_workflow(project_root: Path) -> None:
+def test_cli_ingest_requires_database_settings(
+    project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     config_path = project_root / "configs" / "datasets" / "generic.yaml"
+    monkeypatch.chdir(tmp_path)
+    for env_var in ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"):
+        monkeypatch.delenv(env_var, raising=False)
 
     result = runner.invoke(app, ["ingest", "--config", str(config_path)])
 
     assert result.exit_code != 0
-    assert "not been implemented yet" in result.output
-    assert "generic" in result.output
+    assert "Database configuration is invalid or incomplete" in result.output
 
 
 def test_cli_ingest_rejects_invalid_config(tmp_path: Path) -> None:

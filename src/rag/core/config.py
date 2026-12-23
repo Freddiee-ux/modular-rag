@@ -95,13 +95,12 @@ def get_settings() -> Settings:
 
 
 class DatasetConfig(BaseModel):
-    """Identity and adapter selection settings for a dataset."""
+    """Identity settings for a dataset."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: str
     name: str = Field(min_length=1)
-    adapter: str
 
     @field_validator("id")
     @classmethod
@@ -120,16 +119,6 @@ class DatasetConfig(BaseModel):
         if not stripped:
             raise ValueError("Dataset name must not be blank.")
         return stripped
-
-    @field_validator("adapter")
-    @classmethod
-    def _validate_adapter(cls, value: str) -> str:
-        if not _IDENTIFIER_PATTERN.match(value):
-            raise ValueError(
-                "Adapter name must match '^[a-z0-9][a-z0-9_-]{0,63}$' "
-                "(lowercase letters, digits, hyphens, or underscores)."
-            )
-        return value
 
 
 class SourceConfig(BaseModel):
@@ -236,6 +225,16 @@ def _resolve_path(path: Path, project_root: Path) -> Path:
 def _paths_overlap(first: Path, second: Path) -> bool:
     """Return True if two directories are equal or one is nested inside the other."""
     return first == second or first.is_relative_to(second) or second.is_relative_to(first)
+
+
+def validate_dataset_paths(configs: list[DatasetPipelineConfig]) -> None:
+    """Reject source and raw directory overlaps across datasets."""
+    for index, first in enumerate(configs):
+        for second in configs[index + 1 :]:
+            for left in (first.source.path, first.storage.raw_path):
+                for right in (second.source.path, second.storage.raw_path):
+                    if _paths_overlap(left.resolve(), right.resolve()):
+                        raise ValueError(f"Dataset paths overlap: '{left}' and '{right}'.")
 
 
 def load_dataset_config(

@@ -1,7 +1,6 @@
 dataset:
   id: joss
   name: Dokumentasi dan Tiket JOSS
-  adapter: generic
 
 source:
   type: local

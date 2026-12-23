@@ -13,7 +13,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from rag.core.config import DatasetPipelineConfig, get_settings, load_dataset_config
 from rag.core.database import check_database_connection, create_db_engine
 from rag.core.logging import configure_logging
-from rag.ingestion.adapters import get_adapter
+from rag.ingestion.pipeline import IngestionPipeline
+from rag.ingestion.schemas import IngestionRunStatus
 
 logger = logging.getLogger(__name__)
 
@@ -25,10 +26,9 @@ app = typer.Typer(
 
 
 def _load_and_validate_config(config_path: Path) -> DatasetPipelineConfig:
-    """Load dataset YAML and verify its adapter registration, exiting cleanly on error."""
+    """Load dataset YAML, exiting cleanly on error."""
     try:
         pipeline_config = load_dataset_config(config_path)
-        get_adapter(pipeline_config)
     except (FileNotFoundError, ValueError, ValidationError) as exc:
         typer.secho(f"Configuration validation failed: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
@@ -51,7 +51,6 @@ def validate_config(
 
     typer.secho("Configuration is valid.", fg=typer.colors.GREEN)
     typer.echo(f"Dataset ID:       {pipeline_config.dataset.id}")
-    typer.echo(f"Adapter:          {pipeline_config.dataset.adapter}")
     typer.echo(f"Source Path:      {pipeline_config.source.path}")
     typer.echo(f"Raw Storage Path: {pipeline_config.storage.raw_path}")
 
@@ -114,19 +113,42 @@ def ingest(
             help="Path to the dataset YAML configuration file.",
         ),
     ],
+    file: Annotated[
+        Path | None,
+        typer.Option("--file", help="Import one file inside the configured source directory."),
+    ] = None,
 ) -> None:
-    """Placeholder for the dataset ingestion workflow."""
+    """Sync a dataset folder or import a single file."""
     pipeline_config = _load_and_validate_config(config)
+    try:
+        settings = get_settings()
+    except ValidationError as exc:
+        typer.secho(
+            "Database configuration is invalid or incomplete.", fg=typer.colors.RED, err=True
+        )
+        raise typer.Exit(code=1) from exc
+    configure_logging(settings.log_level)
+    engine = create_db_engine(settings=settings)
+    try:
+        pipeline = IngestionPipeline(pipeline_config, engine)
+        dataset_id = pipeline_config.dataset.id
+        report = (
+            pipeline.sync_folder(dataset_id)
+            if file is None
+            else pipeline.ingest_file(dataset_id, file)
+        )
+    except (OSError, ValueError, SQLAlchemyError) as exc:
+        reason = (
+            type(exc).__name__ if isinstance(exc, (ValidationError, SQLAlchemyError)) else str(exc)
+        )
+        typer.secho(f"Ingestion failed: {reason}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    finally:
+        engine.dispose()
 
-    typer.secho(
-        f"Configuration validated for dataset '{pipeline_config.dataset.id}' "
-        f"(adapter: '{pipeline_config.dataset.adapter}'), "
-        "but the ingestion workflow has not been implemented yet. "
-        "No database records were created and no files were copied.",
-        fg=typer.colors.YELLOW,
-        err=True,
-    )
-    raise typer.Exit(code=1)
+    typer.echo(report.model_dump_json())
+    if report.status != IngestionRunStatus.COMPLETED:
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":

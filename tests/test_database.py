@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from alembic import command
 from alembic.config import Config as AlembicConfig
-from sqlalchemy import Engine, inspect, select
+from sqlalchemy import Engine, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -35,6 +35,7 @@ def test_migration_creates_all_five_application_tables(migrated_db_engine: Engin
 
     version_columns = {col["name"] for col in inspector.get_columns("document_versions")}
     assert "metadata" in version_columns
+    assert all(col["name"] != "adapter" for col in inspector.get_columns("datasets"))
 
 
 def test_migration_downgrade_and_reupgrade(
@@ -57,17 +58,70 @@ def test_migration_downgrade_and_reupgrade(
     }.issubset(tables_after_upgrade)
 
 
+def test_adapter_migration_preserves_legacy_dataset_and_run(
+    alembic_test_config: AlembicConfig, migrated_db_engine: Engine
+) -> None:
+    before_removal = "0001_initial_schema"
+    snapshot = {"dataset": {"id": "legacy_fixture", "adapter": "legacy"}}
+    command.downgrade(alembic_test_config, before_removal)
+    try:
+        with migrated_db_engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO datasets (dataset_id, name, adapter, configuration) VALUES "
+                    "('legacy_fixture', 'Legacy', 'legacy', "
+                    "jsonb_build_object('dataset', "
+                    "jsonb_build_object('id', 'legacy_fixture', 'adapter', 'legacy')))"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO ingestion_runs (run_id, dataset_id, status, config_snapshot) "
+                    "SELECT 'e4ff2f57-3bfd-4fac-a25e-16c9b6b361e4', dataset_id, 'COMPLETED', "
+                    "configuration FROM datasets WHERE dataset_id = 'legacy_fixture'"
+                )
+            )
+
+        command.upgrade(alembic_test_config, "head")
+        with Session(migrated_db_engine) as session:
+            dataset = session.get(Dataset, "legacy_fixture")
+            assert dataset is not None
+            assert dataset.configuration == snapshot
+            assert dataset.ingestion_runs[0].config_snapshot == snapshot
+            session.add(Dataset(dataset_id="new_fixture", name="New", configuration={}))
+            session.commit()
+
+        command.downgrade(alembic_test_config, before_removal)
+        with migrated_db_engine.connect() as connection:
+            adapters = dict(
+                connection.execute(
+                    text(
+                        "SELECT dataset_id, adapter FROM datasets "
+                        "WHERE dataset_id IN ('legacy_fixture', 'new_fixture')"
+                    )
+                ).all()
+            )
+        assert adapters == {"legacy_fixture": "legacy", "new_fixture": "generic"}
+    finally:
+        command.upgrade(alembic_test_config, "head")
+        with migrated_db_engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM ingestion_runs WHERE dataset_id = 'legacy_fixture'")
+            )
+            connection.execute(
+                text("DELETE FROM datasets WHERE dataset_id IN ('legacy_fixture', 'new_fixture')")
+            )
+
+
 def test_document_identity_uniqueness_per_dataset(db_session: Session) -> None:
     dataset_a = Dataset(
         dataset_id="generic",
         name="General Documents",
-        adapter="generic",
         configuration={"source": {"type": "local"}},
     )
     dataset_b = Dataset(
         dataset_id="joss",
         name="JOSS",
-        adapter="joss",
         configuration={"source": {"type": "local"}},
     )
     db_session.add_all([dataset_a, dataset_b])
@@ -89,7 +143,6 @@ def test_document_version_uniqueness_and_non_unique_content_hash(db_session: Ses
     dataset = Dataset(
         dataset_id="generic",
         name="General Documents",
-        adapter="generic",
         configuration={},
     )
     db_session.add(dataset)
@@ -147,7 +200,6 @@ def test_foreign_key_constraints_and_nullable_ingestion_item_refs(db_session: Se
     dataset = Dataset(
         dataset_id="generic",
         name="General Documents",
-        adapter="generic",
         configuration={},
     )
     db_session.add(dataset)
@@ -187,7 +239,6 @@ def test_jsonb_storage_round_trip(db_session: Session) -> None:
     dataset = Dataset(
         dataset_id="joss",
         name="JOSS",
-        adapter="joss",
         configuration=nested_config,
     )
     db_session.add(dataset)
@@ -228,7 +279,6 @@ def test_session_scope_rolls_back_on_error(db_session_factory: sessionmaker[Sess
             Dataset(
                 dataset_id="rollback_ds",
                 name="Rollback Dataset",
-                adapter="generic",
                 configuration={},
             )
         )

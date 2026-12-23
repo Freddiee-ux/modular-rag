@@ -14,9 +14,9 @@ Berikan ID, nama, lokasi sumber, lokasi penyimpanan dan format yang diizinkan. T
 
 ## 3. Cakupan Implementasi Saat Ini
 
-Kode M1 dapat mendata dan memvalidasi file. CLI `ingest` masih berhenti setelah validasi. Penyimpanan berversi, parsing, embedding, pencarian dan jawaban belum tersedia.
+CLI `ingest` menerima satu file atau menyinkronkan folder sumber. Pipeline memvalidasi file, menyimpan salinan raw berversi, dan mencatat hasilnya di PostgreSQL. Parsing, embedding, pencarian dan jawaban mengikuti milestone berikutnya.
 
-**Perbedaan kode dengan target.** Versi ini masih mewajibkan `dataset.adapter` dan menyimpan kolom `datasets.adapter`. Gunakan `generic` untuk menjalankan pemeriksaan umum sekarang. Contoh `joss.yaml` lama memilih pemetaan khusus ekspor. Penghapusan pilihan itu, migrasi dan uji ulang dicatat di rencana implementasi. Revisi dokumen tidak mengubah perilaku program.
+**Pembaruan dari versi lama.** Hapus `dataset.adapter` dari YAML lalu jalankan `uv run alembic upgrade head`. Migrasi menghapus kolom adapter tanpa mengubah riwayat dokumen atau snapshot ingestion. Semua dataset lokal, termasuk JOSS, memakai fungsi inventaris dan validasi yang sama.
 
 ---
 
@@ -85,7 +85,8 @@ flowchart TD
 │       └── joss/.gitkeep
 ├── migrations/
 │   ├── versions/
-│   │   └── 20261222_0001_initial_ingestion_schema.py
+│   │   ├── 20261222_0001_initial_ingestion_schema.py
+│   │   └── 20261222_0002_remove_dataset_adapter.py
 │   ├── env.py
 │   └── script.py.mako
 ├── src/
@@ -105,12 +106,7 @@ flowchart TD
 │       │   ├── hashing.py
 │       │   ├── storage.py
 │       │   ├── repository.py
-│       │   ├── pipeline.py
-│       │   └── adapters/
-│       │       ├── __init__.py
-│       │       ├── base.py
-│       │       ├── generic.py
-│       │       └── joss.py
+│       │   └── pipeline.py
 │       └── models/
 │           ├── __init__.py
 │           ├── base.py
@@ -122,14 +118,17 @@ flowchart TD
 ├── tests/
 │   ├── fixtures/.gitkeep
 │   ├── conftest.py
-│   ├── test_adapters.py
 │   ├── test_cli.py
 │   ├── test_config.py
 │   ├── test_database.py
 │   ├── test_discovery.py
 │   ├── test_evaluation_fixtures.py
-│   ├── test_joss_adapter.py
+│   ├── test_hashing.py
+│   ├── test_ingestion_pipeline.py
+│   ├── test_ingestion_repository.py
 │   ├── test_schemas.py
+│   ├── test_sources.py
+│   ├── test_storage.py
 │   └── test_validation.py
 ├── .env.example
 ├── .gitignore
@@ -152,13 +151,12 @@ flowchart TD
 | `rag.core.database` | Inisialisasi `Engine` SQLAlchemy 2.x + Psycopg 3, `sessionmaker`, context manager transaksi `session_scope`, serta health check `SELECT 1`. |
 | `rag.models.*` | Definisi 5 tabel ORM (`Dataset`, `Document`, `DocumentVersion`, `IngestionRun`, `IngestionItem`) dengan constraint, relasi, dan indeks tanpa cascade delete destruktif. |
 | `rag.ingestion.schemas` | Kontrak data Pydantic v2 (`SourceDocument`, `IngestionResult`, `IngestionReport`) dan enum (`ChangeType`, `IngestionRunStatus`, `IngestionItemStatus`). |
-| `rag.ingestion.adapters.*` | Mekanisme lama untuk memilih pembaca. Targetnya satu fungsi inventaris lokal untuk semua dataset. |
-| `rag.ingestion.discovery` | `discover_local_files` memindai direktori secara deterministik sesuai `recursive` dan melewati `.gitkeep`. |
+| `rag.ingestion.discovery` | `discover_local_files` memindai direktori secara deterministik sesuai `recursive` dan melewati `.gitkeep`. `source_document` membentuk identitas dan metadata file. |
 | `rag.ingestion.validation` | `validate_document` memeriksa ekstensi, akses baca, ukuran, dan metadata file. |
-| `rag.ingestion.hashing` | Skeleton fungsi `calculate_file_hash` untuk streaming SHA-256. |
-| `rag.ingestion.storage` | Skeleton `LocalRawStorage` untuk manajemen salinan dokumen mentah berversi yang *immutable*. |
-| `rag.ingestion.repository` | Skeleton `IngestionRepository` untuk mengisolasi seluruh operasi SQLAlchemy terhadap tabel ingestion. |
-| `rag.ingestion.pipeline` | Skeleton `IngestionPipeline` untuk mengorkestrasi alur ingestion berbasis constructor injection. |
+| `rag.ingestion.hashing` | Menghitung SHA-256 file secara streaming. |
+| `rag.ingestion.storage` | Menyimpan salinan raw terverifikasi per versi tanpa menimpa file yang sudah ada. |
+| `rag.ingestion.repository` | Mengelola dataset, dokumen, versi, dan riwayat ingestion di PostgreSQL. |
+| `rag.ingestion.pipeline` | Menjalankan impor satu file dan sinkronisasi folder. |
 | `rag.cli` | Antarmuka baris perintah Typer (`validate-config`, `db-check`, `ingest`). |
 
 ---
@@ -262,12 +260,10 @@ uv run alembic current
 
 Konfigurasi setiap dataset didefinisikan dalam file YAML terpisah di `configs/datasets/`:
 
-- `configs/datasets/generic.yaml` — contoh konfigurasi untuk koleksi dokumen umum (`adapter: generic`).
-- `configs/datasets/joss.yaml` — konfigurasi pengujian historis. Untuk menguji data Markdown dan DOCX melalui jalur umum saat ini, gunakan salinan konfigurasi dengan `adapter: generic` dan pertahankan ekstensi yang sesuai.
+- `configs/datasets/generic.yaml` — contoh konfigurasi koleksi PDF dan TXT.
+- `configs/datasets/joss.yaml` — konfigurasi pilot JOSS untuk Markdown dan DOCX.
 
-Gunakan `get_adapter(config).discover()` untuk memperoleh inventaris lengkap, termasuk file kosong dan format yang tidak didukung. Identitas sumber adalah pasangan `dataset_id` dan `source_id` (path relatif dengan pemisah `/`). Panggil `validate_document(document, config.ingestion.allowed_extensions)` untuk setiap kandidat. Kegagalan pemindaian direktori berarti inventaris belum lengkap. Jangan menyimpulkan bahwa file yang belum terlihat telah dihapus.
-
-Kontrak target tidak membutuhkan kolom `adapter` di YAML. Contoh di bawah tetap memuatnya agar sesuai dengan program M1.
+Gunakan `discover_local_files()` dan `source_document()` untuk memperoleh inventaris lengkap, termasuk file kosong dan format yang tidak didukung. Identitas sumber adalah pasangan `dataset_id` dan `source_id` (path relatif dengan pemisah `/`). Panggil `validate_document(document, config.ingestion.allowed_extensions)` untuk setiap kandidat. Kegagalan pemindaian direktori berarti inventaris belum lengkap. Jangan menyimpulkan bahwa file yang belum terlihat telah dihapus.
 
 Validasi konfigurasi hanya memeriksa struktur dan aturan konfigurasi. Pemeriksaan file ini belum mencakup parsing atau penyimpanan.
 
@@ -277,7 +273,6 @@ Contoh struktur (`configs/datasets/generic.yaml`):
 dataset:
   id: generic
   name: General Documents
-  adapter: generic
 
 source:
   type: local
@@ -299,11 +294,12 @@ storage:
 
 Aturan validasi utama:
 - Field asing (*unknown fields*) ditolak secara ketat (`extra="forbid"`).
-- `dataset.id` dan `dataset.adapter` wajib berupa identifier huruf kecil valid (`^[a-z0-9][a-z0-9_-]{0,63}$`).
+- `dataset.id` wajib berupa identifier huruf kecil valid (`^[a-z0-9][a-z0-9_-]{0,63}$`).
 - Ekstensi file otomatis dinormalisasi ke huruf kecil dengan awalan titik (misalnya `PDF` menjadi `.pdf`).
 - Path relatif diselesaikan secara konsisten terhadap root repositori.
 - Direktori `source.path` dan `storage.raw_path` tidak boleh identik maupun saling bersarang (*overlapping*).
-- Kode M1 memerlukan nilai adapter terdaftar. Gunakan satu konfigurasi untuk setiap kumpulan dokumen yang dikelola terpisah.
+- Gunakan satu konfigurasi untuk setiap kumpulan dokumen yang dikelola terpisah.
+- Ingestion mewajibkan `detect_changes: true` untuk menjaga riwayat versi. Gunakan `detect_deletions: false` untuk sinkronisasi yang hanya menambah atau memperbarui dokumen.
 
 ---
 
@@ -328,13 +324,20 @@ uv run python -m rag.cli validate-config --config configs/datasets/joss.yaml
 uv run python -m rag.cli db-check
 ```
 
-### Placeholder Ingestion
+### Impor Dokumen dan Sinkronisasi Folder
 
 ```bash
 uv run python -m rag.cli ingest --config configs/datasets/generic.yaml
+uv run python -m rag.cli ingest --config configs/datasets/generic.yaml --file data/sources/generic/example.txt
 ```
 
-Perintah `ingest` akan memvalidasi konfigurasi lalu keluar dengan *non-zero exit code* sambil melaporkan secara eksplisit bahwa alur ingestion belum diimplementasikan (tidak membuat record database maupun menyalin file).
+Jalankan migrasi database sebelum ingestion. Ganti `example.txt` dengan file yang ada di direktori sumber dataset. Tanpa `--file`, perintah memindai folder sesuai pengaturan `recursive` dan, bila `detect_deletions` aktif, menonaktifkan dokumen yang absen setelah inventaris selesai. Dengan `--file`, dokumen lain tetap aktif. Hasil per file dan versi dapat ditelusuri melalui ID run.
+
+Pipeline menolak direktori yang tumpang tindih dengan dataset terdaftar. Gunakan ID dataset baru untuk lokasi sumber atau raw yang berbeda agar identitas dan riwayat lama tetap dapat ditelusuri.
+
+CLI menampilkan laporan run dalam JSON. Kode keluar 0 menandakan `COMPLETED`; ada file gagal atau run gagal menghasilkan kode 1. File dengan hash sama tetap memiliki identitas sendiri. ID sumber lain dengan hash sama saat sebuah versi dicatat disimpan sebagai calon duplikat dalam metadata versi itu.
+
+Jika proses berhenti saat menulis versi dan hasil transaksi belum diketahui, salinan raw dipertahankan. Periksa `document_versions.storage_path` sebelum menghapus salinan yang diduga tidak memiliki referensi.
 
 ### Ringkasan Urutan Setup Lengkap
 
@@ -371,7 +374,6 @@ erDiagram
     datasets {
         varchar dataset_id PK
         varchar name
-        varchar adapter
         jsonb configuration
         timestamptz created_at
     }
@@ -507,21 +509,18 @@ uv run ruff format --check .
 | Infrastruktur PostgreSQL (`docker-compose.yml`, `.env.example`) | **Implemented** | PostgreSQL 16 + healthcheck + named volume |
 | Konfigurasi (`rag.core.config`) & Logging (`rag.core.logging`) | **Implemented** | `Settings` dan YAML `DatasetPipelineConfig` terpisah |
 | Koneksi Database (`rag.core.database`) | **Implemented** | SQLAlchemy 2.x + Psycopg 3 sync + `session_scope` |
-| Model ORM (`rag.models.*`) & Migrasi Alembic (`migrations/`) | **Implemented** | 5 tabel inti + migrasi awal upgrade/downgrade |
+| Model ORM (`rag.models.*`) & Migrasi Alembic (`migrations/`) | **Implemented** | Lima tabel inti dan migrasi penghapusan kolom adapter |
 | Kontrak Data (`rag.ingestion.schemas`) | **Implemented** | Pydantic v2 models & enums lengkap |
-| CLI (`rag.cli`) | **Implemented** | `validate-config`, `db-check`, dan placeholder `ingest` |
+| CLI (`rag.cli`) | **Implemented** | `validate-config`, `db-check`, dan `ingest` |
 | Automated Tests (`tests/`) | **Implemented** | Unit tests + isolated PostgreSQL integration tests |
-| Inventaris dan validasi | **Tersedia** | Jalur umum tanpa pemilihan adapter masih perlu diterapkan dan diuji ulang |
-| Hashing | **Skeleton** | Belum diimplementasikan |
-| Raw Storage (`LocalRawStorage`) | **Skeleton** | Signature & konvensi path siap; melempar `NotImplementedError` |
-| Repository (`IngestionRepository`) & Pipeline (`IngestionPipeline`) | **Skeleton** | Signature & constructor injection siap; melempar `NotImplementedError` |
+| Inventaris dan validasi | **Tersedia** | Satu jalur inventaris lokal untuk setiap konfigurasi dataset |
+| Hashing | **Implemented** | SHA-256 streaming |
+| Raw Storage (`LocalRawStorage`) | **Implemented** | Salinan raw berversi dan verifikasi integritas |
+| Repository (`IngestionRepository`) & Pipeline (`IngestionPipeline`) | **Implemented** | Registry PostgreSQL, impor file dan sinkronisasi folder |
 | Parsing, Preprocessing, Chunking, Embedding, Indexing, Retrieval, Generation, Evaluation | **Future** | Belum dibuat pada tahap pondasi ini |
 
 ---
 
 ## 19. Rencana Implementasi Berikutnya
 
-Selaraskan inventaris M1 dengan [rencana implementasi](IMPLEMENTATION-PLAN.md). M2 menyediakan dua operasi yang berbagi validasi, hashing, penyimpanan dan pencatatan.
-
-- `ingest_file(dataset_id, path)` memproses satu file tanpa menonaktifkan sumber lain.
-- `sync_folder(dataset_id)` memeriksa seluruh sumber dataset dan hanya merekonsiliasi penghapusan setelah pemindaian lengkap.
+M3 menangani parsing dan normalisasi raw yang telah diverifikasi. Pemilihan satu alat pembaca untuk semua format mengikuti [rencana implementasi](IMPLEMENTATION-PLAN.md).

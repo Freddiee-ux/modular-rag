@@ -8,7 +8,7 @@
 | Pengguna awal | Operator data, pengembang RAG, evaluator, dan pengguna yang memeriksa jawaban |
 | Batas dokumen | Satu pertanyaan sampai satu jawaban beserta bukti, termasuk pengelolaan perubahan corpus dan evaluasi |
 | Prioritas | R1 membuktikan retrieval. R2 menghasilkan jawaban. R3 menguji perpindahan domain. R4 menyediakan aplikasi |
-| Posisi saat ini | Inventaris dan validasi M1 tersedia. Pemilihan adapter lama masih ada di kode. Impor ke penyimpanan dan pencarian vektor belum tersedia. |
+| Posisi saat ini | Dataset lokal, termasuk JOSS, memakai jalur impor dan sinkronisasi yang sama. Salinan raw berversi dan riwayat ingestion tersedia. Parsing dan pencarian vektor belum tersedia. |
 | Keputusan yang perlu ditutup | Dataset kedua, perangkat uji, bahasa wajib, izin pemrosesan eksternal, model, anggaran dan ambang rilis |
 
 **Panduan membaca.** Bagian 1–4 menjelaskan produk dan arsitektur. Bagian 5–8 merinci alur, penyimpanan, dan kontrak jawaban. Bagian 9–12 menetapkan cara menguji dan merilisnya. Lampiran A merujuk ke kriteria penerimaan FR-01–09.
@@ -118,8 +118,8 @@ Gangguan layanan dan indeks tidak tersedia mengikuti jalur kesalahan teknis. Sta
 | Paket dan build | uv, uv.lock, Hatchling ≥1.27, <2 | Tercantum. Reproduksi dependensi dan build |
 | CLI | Typer ≥0.15, <1 | Tercantum. Entry point `rag.cli:app` |
 | Konfigurasi | PyYAML 6.x, Pydantic ≥2.10, <3 dan pydantic-settings ≥2.7, <3 | Tercantum. YAML per dataset dan environment untuk infrastruktur |
-| File dan logging | pathlib, hashlib, logging, SHA-256 | Library standar dan desain yang dipilih. Hashing file masih perlu implementasi |
-| Penyimpanan | Filesystem lokal, PostgreSQL 16, JSONB | Dipilih. Docker Compose memakai `postgres:16`. Penyalinan raw dan operasi registry belum lengkap |
+| File dan logging | pathlib, hashlib, logging, SHA-256 | Tercantum. Hashing file secara streaming |
+| Penyimpanan | Filesystem lokal, PostgreSQL 16, JSONB | Tercantum. Salinan raw berversi dan registry ingestion |
 | Akses data | SQLAlchemy ≥2.0.36, <3 dan Psycopg ≥3.2.4, <4 | Tercantum. Session sinkron dan transaksi |
 | Migrasi | Alembic ≥1.14, <2 | Tercantum. Skema awal lima tabel |
 | Vektor | PostgreSQL + pgvector | Dipilih untuk dense. Belum tersedia pada konfigurasi saat ini. Siapkan extension dan migrasi sebelum mengaktifkan dense |
@@ -167,7 +167,7 @@ Lima tabel pertama mengikuti fondasi saat ini. Nama tabel berikutnya merupakan r
 | Objek | Lokasi | Isi dan aturan |
 |---|---|---|
 | Sumber dan raw | data/sources dan data/raw | Sumber dikelola pemasok. Salinan raw per versi tidak ditimpa. Simpan sementara, verifikasi, lalu pindah ke lokasi final |
-| datasets | PostgreSQL | dataset_id, name dan configuration. Hapus ketergantungan kolom adapter melalui migrasi terpisah saat kode diselaraskan |
+| datasets | PostgreSQL | dataset_id, name dan configuration. Migrasi menghapus kolom adapter dan mempertahankan snapshot lama |
 | documents | PostgreSQL | document_id, identitas unik (dataset_id, source_id), status aktif |
 | document_versions | PostgreSQL | version_id, nomor versi unik per dokumen, hash, ukuran, metadata dan storage_path |
 | ingestion_runs dan ingestion_items | PostgreSQL | Konfigurasi eksekusi, waktu, klasifikasi perubahan, hasil dan alasan kegagalan per sumber |
@@ -280,9 +280,9 @@ Contoh template instruksi yang dapat diuji sebagai prompt v1.
 
 | Perintah | Status | Keluaran yang diharapkan |
 |---|---|---|
-| `uv run rag validate-config -c configs/datasets/generic.yaml` | Ada | Validasi YAML. Kode lama masih memeriksa pilihan adapter |
+| `uv run rag validate-config -c configs/datasets/generic.yaml` | Ada | Validasi YAML konfigurasi dataset |
 | `uv run rag db-check` | Ada | Status koneksi ke PostgreSQL |
-| `uv run rag ingest -c configs/datasets/generic.yaml` | Placeholder | Berhenti dengan kode 1 setelah validasi. Targetnya laporan impor |
+| `uv run rag ingest -c configs/datasets/generic.yaml [--file PATH]` | Ada | Laporan sinkronisasi folder atau impor file yang dipilih |
 | `rag prepare --dataset manuals --profile baseline` | Usulan R1 | Parsing, normalisasi dan chunking |
 | `rag index --dataset manuals --method bm25` | Usulan R1 | Manifest terverifikasi. Gunakan dense untuk jalur vektor |
 | `rag search --dataset manuals --query "..." --top-k 10` | Usulan R1 | Kandidat, skor, sumber, peringkat dan waktu |
