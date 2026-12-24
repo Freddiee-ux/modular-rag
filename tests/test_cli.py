@@ -574,13 +574,14 @@ def test_cli_parse_vlm_extracts_images_and_resumes_from_cache(
     monkeypatch.setattr("rag.parsing.parser.api_image_request", fake)
     source = _picture_docx(tmp_path / "manual.docx")
     out = tmp_path / "preview"
-    args = ["parse", str(source), "-o", str(out), "--image-mode", "vlm", "--allow-remote"]
+    args = ["parse", str(source), "-o", str(out), "--allow-remote"]
 
     first = runner.invoke(app, args)
     second = runner.invoke(app, args)
 
     assert first.exit_code == 0 and second.exit_code == 0, first.output + second.output
     one, two = json.loads(first.stdout), json.loads(second.stdout)
+    assert one["image_mode"] == two["image_mode"] == "vlm"
     assert (one["vlm_extracted"], one["vlm_cached"]) == (1, 0)
     assert (two["vlm_extracted"], two["vlm_cached"]) == (1, 1)
     assert len(fake.calls) == 1
@@ -607,7 +608,7 @@ def test_cli_parse_vlm_requires_remote_approval_and_key(
     fake = _FakeVlm()
     monkeypatch.setattr("rag.parsing.parser.api_image_request", fake)
     source = _picture_docx(tmp_path / "manual.docx")
-    base = ["parse", str(source), "-o", str(tmp_path / "out"), "--image-mode", "vlm"]
+    base = ["parse", str(source), "-o", str(tmp_path / "out")]
 
     denied = runner.invoke(app, base)
     assert denied.exit_code == 1
@@ -774,8 +775,9 @@ def test_cli_db_commands_apply_vlm_overrides_and_forward_key(
 
 @pytest.mark.parametrize("command", ["prepare", "revalidate"])
 def test_cli_db_commands_leave_config_untouched_without_flags_and_reject_bad_url(
-    project_root: Path, monkeypatch: pytest.MonkeyPatch, command: str
+    project_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str
 ) -> None:
+    _clear_env(monkeypatch, tmp_path)
     captured: dict[str, Any] = {}
 
     class StubEngine:
@@ -792,6 +794,7 @@ def test_cli_db_commands_leave_config_untouched_without_flags_and_reject_bad_url
     plain = runner.invoke(app, base)
     assert plain.exit_code == 0, plain.output
     assert captured["vlm_api_key"] is None
+    assert captured["parsing"].image_mode == ImageProcessingMode.VLM
     assert captured["parsing"].enable_remote_services is False
 
     off = runner.invoke(app, [*base, "--no-allow-remote"])

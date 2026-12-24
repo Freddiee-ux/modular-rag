@@ -211,7 +211,7 @@ Daftar variabel utama pada `.env.example`:
 | `POSTGRES_HOST` | `localhost` | Host PostgreSQL |
 | `POSTGRES_PORT` | `5432` | Port host yang dipetakan ke port `5432` kontainer |
 | `LOG_LEVEL` | `INFO` | Level logging (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) |
-| `VLM_API_KEY` | *(opsional)* | API key untuk ekstraksi gambar `--image-mode vlm` ke endpoint non-loopback (alias: `OPENROUTER_API_KEY`, `GEMINI_API_KEY`) |
+| `VLM_API_KEY` | Wajib untuk VLM non-loopback | API key untuk ekstraksi gambar dalam mode default `vlm` (alias `OPENROUTER_API_KEY`, `GEMINI_API_KEY`) |
 
 ---
 
@@ -343,19 +343,21 @@ Jika proses berhenti saat menulis versi dan hasil transaksi belum diketahui, sal
 ### Preview Parsing Satu File (Tanpa PostgreSQL)
 
 ```bash
+uv run rag parse path/to/document.docx --out data/parsed/preview --allow-remote
 uv run rag parse path/to/document.docx --out data/parsed/preview --image-mode ocr
-uv run rag parse path/to/document.docx --out data/parsed/preview --image-mode vlm --allow-remote
 ```
 
-Perintah `parse` menjalankan Docling, normalisasi, dan quality gate langsung tanpa database lalu menulis `hasil.md` dan `hasil.json` ke direktori `--out`. Mode `vlm` mengirim gambar tertanam melalui endpoint OpenAI-compatible (default OpenRouter `google/gemma-4-31b-it`), memakai cache disk per-gambar berbasis SHA-256 di `<out>/cache`, dan memerlukan `VLM_API_KEY` di `.env` serta `--allow-remote` untuk endpoint non-loopback.
+Perintah `parse` menjalankan Docling, normalisasi, dan quality gate tanpa database, lalu menulis `hasil.md` dan `hasil.json` ke direktori `--out`. VLM adalah mode default untuk gambar tertanam, dengan model `google/gemma-4-31b-it` via OpenRouter dan cache per gambar di `<out>/cache`. Endpoint non-loopback memerlukan `--allow-remote` dan `VLM_API_KEY`. Gunakan `--vlm-url` dan `--vlm-model` untuk VLM lokal, atau pilih `--image-mode ocr` (RapidOCR lokal) atau `--image-mode none` secara eksplisit. Tidak ada fallback otomatis ke OCR.
 
 ### Persiapan Dataset dan Revalidasi (M3)
 
 ```bash
-uv run rag prepare --config configs/datasets/generic.yaml
-uv run rag prepare --config configs/datasets/joss.yaml --image-mode vlm --allow-remote
-uv run rag revalidate --config configs/datasets/generic.yaml --version-id <UUID> --reason "manual review" --approve-review
+uv run rag prepare --config configs/datasets/generic.yaml --allow-remote
+uv run rag prepare --config configs/datasets/joss.yaml --allow-remote
+uv run rag revalidate --config configs/datasets/generic.yaml --allow-remote --version-id <UUID> --reason "manual review" --approve-review
 ```
+
+Semua dataset, termasuk JOSS, mewarisi default VLM yang sama. `prepare` dan `revalidate` menolak konfigurasi VLM non-loopback tanpa izin eksplisit dan API key, bahkan untuk dokumen tanpa gambar. Untuk memakai hasil persiapan yang sama pada tahap berikutnya, simpan konfigurasi efektif di bagian `parsing` YAML yang digunakan bersama (misalnya `enable_remote_services: true` hanya jika pemrosesan eksternal diizinkan). Hasil OCR lama tetap tersimpan; jalankan `prepare` ulang untuk menghasilkan versi VLM dari salinan raw yang sudah diimpor.
 
 Cache gambar VLM hanya dipakai ulang jika gambar, endpoint, model, prompt, dan `vlm_max_tokens` cocok. Cache lama tidak dipakai lagi. Untuk dataset yang sudah diproses dengan VLM lama, jalankan `prepare` lalu `chunk` dengan konfigurasi yang sama; gunakan `--version-id` pada keduanya jika hanya ingin memproses satu versi. Hasil lama tetap tersimpan sebagai riwayat. `prepare` dapat kembali memanggil endpoint yang diizinkan. Hasil OCR dan `none` tidak perlu diproses ulang.
 

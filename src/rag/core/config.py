@@ -268,6 +268,9 @@ class ImageProcessingMode(StrEnum):
     VLM = "vlm"
 
 
+DEFAULT_IMAGE_PROCESSING_MODE = ImageProcessingMode.VLM
+
+
 def _config_hash(settings: dict[str, Any]) -> str:
     payload = json.dumps(settings, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
@@ -278,7 +281,7 @@ class ParsingConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
-    image_mode: ImageProcessingMode = ImageProcessingMode.OCR
+    image_mode: ImageProcessingMode = DEFAULT_IMAGE_PROCESSING_MODE
     ocr_languages: list[str] = Field(default_factory=lambda: ["en"], min_length=1)
     num_threads: int = Field(default=8, ge=1, le=64)
     images_scale: float = Field(default=1.0, gt=0.0, le=4.0)

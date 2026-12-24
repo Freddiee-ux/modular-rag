@@ -75,6 +75,8 @@ def test_load_valid_joss_config(project_root: Path) -> None:
     assert config.ingestion.allowed_extensions == [".md", ".docx"]
     assert config.source.path == (project_root / "data" / "sources" / "joss").resolve()
     assert config.storage.raw_path == (project_root / "data" / "raw" / "joss").resolve()
+    assert config.parsing == ParsingConfig()
+    assert config.normalization == NormalizationConfig()
 
 
 @pytest.mark.parametrize("missing_section", ["dataset", "source", "ingestion", "storage"])
@@ -260,23 +262,22 @@ def test_legacy_dataset_configs_and_snapshots_populate_parsing_and_normalization
     project_root: Path,
 ) -> None:
     generic = load_dataset_config(project_root / "configs" / "datasets" / "generic.yaml")
-    joss = load_dataset_config(project_root / "configs" / "datasets" / "joss.yaml")
 
-    for config in (generic, joss):
-        assert config.parsing == ParsingConfig()
-        assert config.parsing.image_mode == ImageProcessingMode.OCR
-        assert config.parsing.ocr_languages == ["en"]
-        assert config.parsing.num_threads == 8
-        assert config.parsing.images_scale == 1.0
-        assert config.parsing.max_ocr_image_pixels == 2_500_000
-        assert config.parsing.min_ocr_image_edge == 32
-        assert config.parsing.enable_remote_services is False
-        assert config.normalization == NormalizationConfig()
-        assert config.normalization.rule_version == "norm-v1"
-        assert config.normalization.min_non_whitespace_chars == 20
-        assert config.normalization.max_corrupt_char_ratio == 0.02
-        assert config.normalization.max_duplicate_block_ratio == 0.6
-        assert config.normalization.review_on_unextracted_visuals is False
+    assert generic.parsing == ParsingConfig()
+    assert generic.parsing.image_mode == ImageProcessingMode.VLM
+    assert generic.parsing.vlm_model == "google/gemma-4-31b-it"
+    assert generic.parsing.ocr_languages == ["en"]
+    assert generic.parsing.num_threads == 8
+    assert generic.parsing.images_scale == 1.0
+    assert generic.parsing.max_ocr_image_pixels == 2_500_000
+    assert generic.parsing.min_ocr_image_edge == 32
+    assert generic.parsing.enable_remote_services is False
+    assert generic.normalization == NormalizationConfig()
+    assert generic.normalization.rule_version == "norm-v1"
+    assert generic.normalization.min_non_whitespace_chars == 20
+    assert generic.normalization.max_corrupt_char_ratio == 0.02
+    assert generic.normalization.max_duplicate_block_ratio == 0.6
+    assert generic.normalization.review_on_unextracted_visuals is False
 
     legacy_snapshot = _valid_dataset_payload()
     validated = DatasetPipelineConfig.model_validate(
@@ -330,18 +331,17 @@ def test_dataset_yaml_accepts_explicit_parsing_and_normalization_sections(
 
 
 def test_parsing_config_hash_is_deterministic_and_sensitive_to_changes() -> None:
-    first = ParsingConfig(ocr_languages=["EN", " id ", "en"])
-    second = ParsingConfig(ocr_languages=["en", "id"])
-    changed = ParsingConfig(ocr_languages=["en", "id"], images_scale=1.5)
+    ocr = ParsingConfig(image_mode=ImageProcessingMode.OCR)
+    first = ParsingConfig(image_mode=ocr.image_mode, ocr_languages=["EN", " id ", "en"])
+    second = ParsingConfig(image_mode=ocr.image_mode, ocr_languages=["en", "id"])
+    changed = ParsingConfig(image_mode=ocr.image_mode, ocr_languages=["en", "id"], images_scale=1.5)
 
     expected_hash = "e3495004ae7f65c8ed4de783cdfd3edfe2d671725346cfad49770f160b68ec6d"
 
     assert len(first.config_hash()) == 64
     assert first.config_hash() == second.config_hash() == expected_hash
     assert first.config_hash() != changed.config_hash()
-    assert ParsingConfig().config_hash() == (
-        "28202af0f2aeed24a20fe35dcc83d2ca3c684e21027f93ff9df038bb371da514"
-    )
+    assert ocr.config_hash() == "28202af0f2aeed24a20fe35dcc83d2ca3c684e21027f93ff9df038bb371da514"
     assert ParsingConfig(image_mode=ImageProcessingMode.NONE).config_hash() == (
         "0ec343dd0aabc2df71cdd2136d2f479aa0c3afa7fe11e38e47d55b409393957b"
     )
@@ -484,10 +484,14 @@ _VLM = ImageProcessingMode.VLM
 @pytest.mark.parametrize(
     ("config", "key", "message"),
     [
-        (ParsingConfig(), None, None),
+        (ParsingConfig(image_mode=ImageProcessingMode.OCR), None, None),
         (ParsingConfig(image_mode=ImageProcessingMode.NONE), "ignored", None),
-        (ParsingConfig(enable_remote_services=True), "k", "only permitted when image_mode='vlm'"),
-        (ParsingConfig(image_mode=_VLM), "k", "requires enable_remote_services=True \\(NFR-03\\)"),
+        (
+            ParsingConfig(image_mode=ImageProcessingMode.OCR, enable_remote_services=True),
+            "k",
+            "only permitted when image_mode='vlm'",
+        ),
+        (ParsingConfig(), "k", "requires enable_remote_services=True \\(NFR-03\\)"),
         (ParsingConfig(image_mode=_VLM, enable_remote_services=True), None, "requires VLM_API_KEY"),
         (ParsingConfig(image_mode=_VLM, enable_remote_services=True), "  ", "requires VLM_API_KEY"),
         (ParsingConfig(image_mode=_VLM, enable_remote_services=True), "key", None),
@@ -531,8 +535,8 @@ def test_vlm_fields_do_not_change_ocr_and_none_hashes_but_change_vlm_hash() -> N
             vlm_api_url="http://localhost:9/v1/chat/completions",
         ).config_hash()
         assert baseline == changed
-    vlm = ParsingConfig(image_mode=_VLM)
-    assert vlm.config_hash() != ParsingConfig().config_hash()
+    vlm = ParsingConfig()
+    assert vlm.config_hash() != ParsingConfig(image_mode=ImageProcessingMode.OCR).config_hash()
     for change in (
         {"vlm_model": "other/model"},
         {"vlm_prompt": "Other prompt."},

@@ -35,11 +35,12 @@ from rag.parsing.parser import build_docling_converter, parse_document
 from rag.parsing.schemas import BlockType, ImageProcessingMode, ParseStatus, VisualStatus
 
 CORPUS = Path(__file__).resolve().parents[1] / "evaluation/fixtures/synthetic_corpus"
+_OCR_CONFIG = ParsingConfig(image_mode=ImageProcessingMode.OCR)
 
 
 @pytest.fixture(scope="module")
 def converter() -> DocumentConverter:
-    return build_docling_converter(ParsingConfig())
+    return build_docling_converter(_OCR_CONFIG)
 
 
 def _write_pdf(path: Path) -> None:
@@ -86,7 +87,7 @@ def _write_pdf(path: Path) -> None:
 def test_pdf_pages_and_table(tmp_path: Path, converter: DocumentConverter) -> None:
     path = tmp_path / "parameters.pdf"
     _write_pdf(path)
-    parsed = parse_document(path, converter=converter)
+    parsed = parse_document(path, config=_OCR_CONFIG, converter=converter)
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     assert parsed.detected_format == "pdf"
     assert {b.page_number for b in parsed.blocks} == {1, 2}
@@ -188,7 +189,7 @@ def test_picture_failure_preserves_document(
     if failure == "save":
         monkeypatch.setattr(Image.Image, "save", fail)
     monkeypatch.setattr(converter, "convert", convert)
-    parsed = parse_document(docx_path, converter=converter)
+    parsed = parse_document(docx_path, config=_OCR_CONFIG, converter=converter)
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     assert parsed.blocks[0].raw_text == "Panduan"
     assert parsed.blocks[-1].raw_text == "Selesai"
@@ -209,7 +210,7 @@ def test_formatted_heading_and_list(
         doc.add_heading("Heading ", 1).add_run("bold").bold = True
         doc.add_paragraph("Item ", style="List Bullet").add_run("AB-12").bold = True
         doc.save(path)
-    parsed = parse_document(path, converter=converter)
+    parsed = parse_document(path, config=_OCR_CONFIG, converter=converter)
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     assert [(b.block_type, b.raw_text) for b in parsed.blocks] == [
         (BlockType.HEADING, "Heading bold"),
@@ -219,7 +220,7 @@ def test_formatted_heading_and_list(
 
 
 def test_docx_structure_and_screenshot(docx_path: Path, converter: DocumentConverter) -> None:
-    parsed = parse_document(docx_path, converter=converter)
+    parsed = parse_document(docx_path, config=_OCR_CONFIG, converter=converter)
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     assert parsed.detected_format == "docx"
     assert not parsed.visual_limitations
@@ -249,12 +250,12 @@ def test_docx_structure_and_screenshot(docx_path: Path, converter: DocumentConve
             "image_ocr_disabled",
         ),
         (
-            ParsingConfig(max_ocr_image_pixels=10_000),
+            ParsingConfig(image_mode=ImageProcessingMode.OCR, max_ocr_image_pixels=10_000),
             VisualStatus.SKIPPED_SIZE_LIMIT,
             "image_outside_ocr_size_bounds",
         ),
         (
-            ParsingConfig(min_ocr_image_edge=181),
+            ParsingConfig(image_mode=ImageProcessingMode.OCR, min_ocr_image_edge=181),
             VisualStatus.SKIPPED_SIZE_LIMIT,
             "image_outside_ocr_size_bounds",
         ),
@@ -291,7 +292,7 @@ def test_docx_ocr_empty(tmp_path: Path, converter: DocumentConverter) -> None:
     doc.add_picture(png)
     path = tmp_path / "frame.docx"
     doc.save(path)
-    parsed = parse_document(path, converter=converter)
+    parsed = parse_document(path, config=_OCR_CONFIG, converter=converter)
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     (gap,) = parsed.visual_limitations
     assert gap.reason == "ocr_returned_empty_text"
@@ -301,7 +302,7 @@ def test_docx_ocr_empty(tmp_path: Path, converter: DocumentConverter) -> None:
 
 def test_markdown(converter: DocumentConverter) -> None:
     path = CORPUS / "joss_synthetic/tickets/TK-2026-002.md"
-    parsed = parse_document(path, converter=converter)
+    parsed = parse_document(path, config=_OCR_CONFIG, converter=converter)
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     assert parsed.detected_format == "md"
     assert all(b.page_number is None for b in parsed.blocks)
@@ -315,7 +316,7 @@ def test_markdown(converter: DocumentConverter) -> None:
 def test_markdown_missing_bitmap(tmp_path: Path, converter: DocumentConverter) -> None:
     path = tmp_path / "image.md"
     path.write_text("![button](missing.png)", encoding="utf-8")
-    parsed = parse_document(path, converter=converter)
+    parsed = parse_document(path, config=_OCR_CONFIG, converter=converter)
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     (gap,) = parsed.visual_limitations
     assert gap.reason == "embedded_image_bitmap_unavailable"
@@ -326,11 +327,15 @@ def test_txt_provenance(converter: DocumentConverter) -> None:
     path = CORPUS / "generic_synthetic/panduan_operasional.txt"
     version_id = uuid.uuid4()
     parsed = parse_document(
-        path, converter=converter, version_id=version_id, expected_hash=calculate_file_hash(path)
+        path,
+        config=_OCR_CONFIG,
+        converter=converter,
+        version_id=version_id,
+        expected_hash=calculate_file_hash(path),
     )
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     assert parsed.version_id == version_id
-    assert parsed.parser_config_hash == ParsingConfig().config_hash()
+    assert parsed.parser_config_hash == _OCR_CONFIG.config_hash()
     assert parsed.parser_name == "docling-slim"
     assert parsed.parser_version == version("docling-slim")
     assert parsed.detected_format == "txt"
@@ -364,7 +369,7 @@ def test_literal_txt(tmp_path: Path, converter: DocumentConverter) -> None:
     ]
     path = tmp_path / "literal.txt"
     path.write_bytes("\r\n".join(lines).encode("utf-8-sig"))
-    parsed = parse_document(path, converter=converter)
+    parsed = parse_document(path, config=_OCR_CONFIG, converter=converter)
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     assert [b.raw_text for b in parsed.blocks] == lines
     assert all(b.block_type == BlockType.PARAGRAPH for b in parsed.blocks)
@@ -382,7 +387,7 @@ def test_literal_txt(tmp_path: Path, converter: DocumentConverter) -> None:
 def test_txt_exact_lines(tmp_path: Path, converter: DocumentConverter, text: str) -> None:
     path = tmp_path / "lines.txt"
     path.write_bytes(text.encode())
-    parsed = parse_document(path, converter=converter)
+    parsed = parse_document(path, config=_OCR_CONFIG, converter=converter)
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     assert parsed.detected_format == "txt"
     assert [b.raw_text for b in parsed.blocks] == text.splitlines()
@@ -397,7 +402,7 @@ def test_debug_logging_excludes_document_text(
     path.write_text(marker, encoding="utf-8")
     caplog.set_level(logging.DEBUG)
     caplog.set_level(logging.DEBUG, logger="docling")
-    parsed = parse_document(path, converter=converter)
+    parsed = parse_document(path, config=_OCR_CONFIG, converter=converter)
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     assert parsed.blocks[0].raw_text == marker
     assert marker not in caplog.text
@@ -418,13 +423,17 @@ def test_conversion_uses_verified_bytes(
         return convert(source, **kwargs)
 
     monkeypatch.setattr(converter, "convert", replace_then_convert)
-    parsed = parse_document(path, converter=converter, expected_hash=f" {expected.upper()} ")
+    parsed = parse_document(
+        path, config=_OCR_CONFIG, converter=converter, expected_hash=f" {expected.upper()} "
+    )
     assert parsed.status == ParseStatus.SUCCESS, parsed.error_message
     assert [b.raw_text for b in parsed.blocks] == ["Original text"]
 
 
 def test_converter_uses_local_artifacts(tmp_path: Path) -> None:
-    converter = build_docling_converter(ParsingConfig(artifacts_path=tmp_path))
+    converter = build_docling_converter(
+        ParsingConfig(image_mode=ImageProcessingMode.OCR, artifacts_path=tmp_path)
+    )
     for fmt in (InputFormat.PDF, InputFormat.IMAGE):
         assert converter.format_to_options[fmt].pipeline_options.artifacts_path == tmp_path
 
@@ -450,7 +459,9 @@ def test_failed_parse(
     path = tmp_path / name
     if data is not None:
         path.write_bytes(data)
-    parsed = parse_document(path, converter=converter, expected_hash=expected_hash)
+    parsed = parse_document(
+        path, config=_OCR_CONFIG, converter=converter, expected_hash=expected_hash
+    )
     assert parsed.status == ParseStatus.FAILED
     assert parsed.blocks == []
     assert parsed.error_message and path.name not in parsed.error_message
@@ -460,8 +471,11 @@ def test_failed_parse(
 @pytest.mark.parametrize(
     ("config", "message"),
     [
-        (ParsingConfig(image_mode=ImageProcessingMode.VLM), "VLM"),
-        (ParsingConfig(enable_remote_services=True), "only permitted when image_mode='vlm'"),
+        (ParsingConfig(), "VLM"),
+        (
+            ParsingConfig(image_mode=ImageProcessingMode.OCR, enable_remote_services=True),
+            "only permitted when image_mode='vlm'",
+        ),
     ],
 )
 def test_reject_unapproved_processing(
@@ -479,9 +493,7 @@ VLM_KEY = "vlm-canary-key-7731"
 
 
 def _vlm_config(**overrides: Any) -> ParsingConfig:
-    return ParsingConfig(
-        image_mode=ImageProcessingMode.VLM, enable_remote_services=True, **overrides
-    )
+    return ParsingConfig(enable_remote_services=True, **overrides)
 
 
 def _png_stream(size: tuple[int, int], color: str = "white") -> BytesIO:
@@ -778,7 +790,7 @@ def test_vlm_mode_disables_pdf_ocr_and_keeps_docling_remote_services_off() -> No
     assert not options.do_ocr
     assert not options.enable_remote_services
     assert options.generate_picture_images
-    ocr = build_docling_converter(ParsingConfig()).format_to_options[InputFormat.PDF]
+    ocr = build_docling_converter(_OCR_CONFIG).format_to_options[InputFormat.PDF]
     assert ocr.pipeline_options.do_ocr
 
 

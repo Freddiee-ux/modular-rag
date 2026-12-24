@@ -17,7 +17,12 @@ from pydantic import SecretStr
 from sqlalchemy.exc import OperationalError
 
 import rag.parsing as parsing_pkg
-from rag.core.config import DatasetPipelineConfig, ImageProcessingMode, get_project_root
+from rag.core.config import (
+    DatasetPipelineConfig,
+    ImageProcessingMode,
+    ParsingConfig,
+    get_project_root,
+)
 from rag.ingestion.hashing import calculate_file_hash
 from rag.ingestion.storage import LocalRawStorage
 from rag.parsing import pipeline as pipeline_module
@@ -276,6 +281,7 @@ def _build_unit_config(
             "source": {"type": "local", "path": source},
             "storage": {"raw_path": tmp_path / f"{dataset_id}_raw"},
             "ingestion": {"allowed_extensions": [".txt", ".md", ".docx"]},
+            "parsing": {"image_mode": "none"},
             "normalization": {"review_on_unextracted_visuals": review_on_unextracted_visuals},
         }
     )
@@ -755,10 +761,7 @@ def test_revalidate_version_transitions_review_and_rejects_failed_approval(
 
 def _vlm_pipeline_config(tmp_path: Path, **parsing: Any) -> DatasetPipelineConfig:
     config = _build_unit_config(tmp_path)
-    config.parsing.image_mode = ImageProcessingMode.VLM
-    config.parsing.enable_remote_services = True
-    for name, value in parsing.items():
-        setattr(config.parsing, name, value)
+    config.parsing = ParsingConfig.model_validate({"enable_remote_services": True, **parsing})
     return config
 
 

@@ -223,8 +223,8 @@ def test_integration_cli_prepare_and_revalidate_with_image_mode_override(
         dataset_id="cli_prep",
         review_on_unextracted_visuals=True,
     )
-    # Keep default YAML image_mode=ocr while overriding both prepare and revalidate via CLI.
-    assert config.parsing.image_mode == ImageProcessingMode.OCR
+    # Both CLI calls override the shared VLM default with local text-only extraction.
+    assert config.parsing.image_mode == ImageProcessingMode.VLM
 
     (config.source.path / "clean.txt").write_text(
         "Clean operational policy text for CLI preparation round trip.",

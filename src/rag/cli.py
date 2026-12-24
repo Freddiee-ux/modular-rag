@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from rag.core.config import (
+    DEFAULT_IMAGE_PROCESSING_MODE,
     DatasetPipelineConfig,
     ImageProcessingMode,
     NormalizationConfig,
@@ -233,7 +234,7 @@ def parse(
     image_mode: Annotated[
         ImageProcessingMode,
         typer.Option("--image-mode", help="Embedded image strategy: none, ocr or vlm."),
-    ] = ImageProcessingMode.OCR,
+    ] = DEFAULT_IMAGE_PROCESSING_MODE,
     vlm_model: Annotated[str | None, _VLM_MODEL_OPTION] = None,
     vlm_url: Annotated[str | None, _VLM_URL_OPTION] = None,
     allow_remote: Annotated[bool, _ALLOW_REMOTE_OPTION] = False,
