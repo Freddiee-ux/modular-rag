@@ -211,6 +211,7 @@ Daftar variabel utama pada `.env.example`:
 | `POSTGRES_HOST` | `localhost` | Host PostgreSQL |
 | `POSTGRES_PORT` | `5432` | Port host yang dipetakan ke port `5432` kontainer |
 | `LOG_LEVEL` | `INFO` | Level logging (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) |
+| `VLM_API_KEY` | *(opsional)* | API key untuk ekstraksi gambar `--image-mode vlm` ke endpoint non-loopback (alias: `OPENROUTER_API_KEY`, `GEMINI_API_KEY`) |
 
 ---
 
@@ -338,6 +339,23 @@ Pipeline menolak direktori yang tumpang tindih dengan dataset terdaftar. Gunakan
 CLI menampilkan laporan run dalam JSON. Kode keluar 0 menandakan `COMPLETED`; ada file gagal atau run gagal menghasilkan kode 1. File dengan hash sama tetap memiliki identitas sendiri. ID sumber lain dengan hash sama saat sebuah versi dicatat disimpan sebagai calon duplikat dalam metadata versi itu.
 
 Jika proses berhenti saat menulis versi dan hasil transaksi belum diketahui, salinan raw dipertahankan. Periksa `document_versions.storage_path` sebelum menghapus salinan yang diduga tidak memiliki referensi.
+
+### Preview Parsing Satu File (Tanpa PostgreSQL)
+
+```bash
+uv run rag parse path/to/document.docx --out data/parsed/preview --image-mode ocr
+uv run rag parse path/to/document.docx --out data/parsed/preview --image-mode vlm --allow-remote
+```
+
+Perintah `parse` menjalankan Docling, normalisasi, dan quality gate langsung tanpa database lalu menulis `hasil.md` dan `hasil.json` ke direktori `--out`. Mode `vlm` mengirim gambar tertanam melalui endpoint OpenAI-compatible (default OpenRouter `google/gemma-4-31b-it`), memakai cache disk per-gambar berbasis SHA-256 di `<out>/cache`, dan memerlukan `VLM_API_KEY` di `.env` serta `--allow-remote` untuk endpoint non-loopback.
+
+### Persiapan Dataset dan Revalidasi (M3)
+
+```bash
+uv run rag prepare --config configs/datasets/generic.yaml
+uv run rag prepare --config configs/datasets/joss.yaml --image-mode vlm --allow-remote
+uv run rag revalidate --config configs/datasets/generic.yaml --version-id <UUID> --reason "manual review" --approve-review
+```
 
 ### Ringkasan Urutan Setup Lengkap
 
@@ -509,18 +527,19 @@ uv run ruff format --check .
 | Infrastruktur PostgreSQL (`docker-compose.yml`, `.env.example`) | **Implemented** | PostgreSQL 16 + healthcheck + named volume |
 | Konfigurasi (`rag.core.config`) & Logging (`rag.core.logging`) | **Implemented** | `Settings` dan YAML `DatasetPipelineConfig` terpisah |
 | Koneksi Database (`rag.core.database`) | **Implemented** | SQLAlchemy 2.x + Psycopg 3 sync + `session_scope` |
-| Model ORM (`rag.models.*`) & Migrasi Alembic (`migrations/`) | **Implemented** | Lima tabel inti dan migrasi penghapusan kolom adapter |
-| Kontrak Data (`rag.ingestion.schemas`) | **Implemented** | Pydantic v2 models & enums lengkap |
-| CLI (`rag.cli`) | **Implemented** | `validate-config`, `db-check`, dan `ingest` |
+| Model ORM (`rag.models.*`) & Migrasi Alembic (`migrations/`) | **Implemented** | Sembilan tabel inti (`0001`–`0003`: registry ingestion + parsing, normalisasi, dan quality assessment) |
+| Kontrak Data (`rag.ingestion.schemas`, `rag.parsing.schemas`) | **Implemented** | Pydantic v2 models & enums lengkap untuk ingestion, parsing, normalisasi, dan quality gate |
+| CLI (`rag.cli`) | **Implemented** | `validate-config`, `db-check`, `ingest`, `parse`, `prepare`, dan `revalidate` |
 | Automated Tests (`tests/`) | **Implemented** | Unit tests + isolated PostgreSQL integration tests |
 | Inventaris dan validasi | **Tersedia** | Satu jalur inventaris lokal untuk setiap konfigurasi dataset |
 | Hashing | **Implemented** | SHA-256 streaming |
 | Raw Storage (`LocalRawStorage`) | **Implemented** | Salinan raw berversi dan verifikasi integritas |
 | Repository (`IngestionRepository`) & Pipeline (`IngestionPipeline`) | **Implemented** | Registry PostgreSQL, impor file dan sinkronisasi folder |
-| Parsing, Preprocessing, Chunking, Embedding, Indexing, Retrieval, Generation, Evaluation | **Future** | Belum dibuat pada tahap pondasi ini |
+| Parsing & Normalisasi (`rag.parsing.*`) | **Implemented** | `parse_document()` tunggal berbasis `docling-slim` dengan mode gambar `none`, `ocr` (RapidOCR lokal), atau `vlm` (Gemma OpenAI-compatible + cache disk per gambar), normalisasi NFC dengan `span_map`, quality gate `PASS`/`REVIEW`/`FAILED`, preview Markdown (`preview.py`), `ParsingRepository`, dan `PreparationPipeline` |
+| Chunking, Embedding, Indexing, Retrieval, Generation, Evaluation | **Future** | Milestone M4 dan berikutnya |
 
 ---
 
 ## 19. Rencana Implementasi Berikutnya
 
-M3 menangani parsing dan normalisasi raw yang telah diverifikasi. Pemilihan satu alat pembaca untuk semua format mengikuti [rencana implementasi](IMPLEMENTATION-PLAN.md).
+M4 menangani chunking (`fixed-token` dan `recursive`) dari teks bersih berstatus `PASS` dengan pelacakan rentang sumber lintas blok dan lintas halaman. Lihat [rencana implementasi](IMPLEMENTATION-PLAN.md) dan [laporan M3](docs/milestones/M3.md).

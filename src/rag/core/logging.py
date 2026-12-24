@@ -8,6 +8,28 @@ import sys
 LOG_FORMAT = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 _HANDLER_MARKER = "_modular_rag_console_handler"
+_THIRD_PARTY_LOGGERS = (
+    "docling",
+    "docling_core",
+    "docling_parse",
+    "rapidocr",
+    "huggingface_hub",
+    "PIL",
+    "requests",
+    "urllib3",
+)
+# These log raw HTTP response bodies on errors, which can echo prompts or document content.
+_DISABLED_LOGGERS = ("docling.utils.api_image_request", "docling.utils.utils")
+
+
+def clamp_third_party_loggers() -> None:
+    """Keep document contents out of third-party debug and info logs."""
+    for name in _THIRD_PARTY_LOGGERS:
+        logger = logging.getLogger(name)
+        if logger.level < logging.WARNING:
+            logger.setLevel(logging.WARNING)
+    for name in _DISABLED_LOGGERS:
+        logging.getLogger(name).disabled = True
 
 
 def configure_logging(level: str | int = "INFO") -> logging.Logger:
@@ -22,6 +44,7 @@ def configure_logging(level: str | int = "INFO") -> logging.Logger:
     resolved_level = _parse_log_level(level)
     root_logger = logging.getLogger()
     root_logger.setLevel(resolved_level)
+    clamp_third_party_loggers()
 
     formatter = logging.Formatter(fmt=LOG_FORMAT, datefmt=DATE_FORMAT)
 

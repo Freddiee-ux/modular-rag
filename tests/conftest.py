@@ -11,13 +11,23 @@ import pytest
 import yaml
 from alembic import command
 from alembic.config import Config as AlembicConfig
-from sqlalchemy import Engine, delete
+from sqlalchemy import Engine, delete, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from rag.core.config import get_project_root
 from rag.core.database import create_db_engine, create_session_factory
-from rag.models import Dataset, Document, DocumentVersion, IngestionItem, IngestionRun
+from rag.models import (
+    Dataset,
+    Document,
+    DocumentQualityAssessment,
+    DocumentVersion,
+    IngestionItem,
+    IngestionRun,
+    NormalizedBlock,
+    ParsedBlock,
+    ParsedDocument,
+)
 
 
 @pytest.fixture(scope="session")
@@ -111,6 +121,11 @@ def db_session(db_session_factory: sessionmaker[Session]) -> Iterator[Session]:
         yield session
     finally:
         session.rollback()
+        session.execute(update(DocumentQualityAssessment).values(parent_assessment_id=None))
+        session.execute(delete(DocumentQualityAssessment))
+        session.execute(delete(NormalizedBlock))
+        session.execute(delete(ParsedBlock))
+        session.execute(delete(ParsedDocument))
         session.execute(delete(IngestionItem))
         session.execute(delete(IngestionRun))
         session.execute(delete(DocumentVersion))

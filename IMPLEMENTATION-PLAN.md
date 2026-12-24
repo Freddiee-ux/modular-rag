@@ -52,6 +52,8 @@ A dan B berjalan paralel. C mulai setelah kontrak konfigurasi dan perubahan A te
 
 **Hasil verifikasi M2.** 146 tes non-integrasi dan 23 tes integrasi PostgreSQL 16 lulus. Uji CLI dengan dua dataset sintetis memverifikasi impor, pengulangan, revisi, penonaktifan, aktivasi kembali dan isolasi dataset. Uji integrasi juga mencakup upgrade dari skema lama, kegagalan pemindaian, kegagalan transaksi dan penolakan penulis kedua untuk dataset yang sama.
 
+**Hasil verifikasi M3.** `docling-slim` (dengan RapidOCR lokal, `enable_remote_services=False`) dipilih melalui E01 sebagai satu alat pembaca untuk PDF, DOCX, Markdown, dan TXT via `parse_document()`. Implementasi mencakup normalisasi NFC dengan `span_map`, quality gate `PASS`/`REVIEW`/`FAILED`, migrasi Alembic `0003_parsing_norm_schema`, `ParsingRepository`, `PreparationPipeline`, serta CLI `rag prepare` dan `rag revalidate` (lihat [laporan M3](docs/milestones/M3.md)). 311 tes non-integrasi, `ruff check .`, dan `ruff format --check .` lulus; 29 tes integrasi PostgreSQL 16 belum dijalankan pada sesi ini karena Docker/PostgreSQL sedang offline.
+
 ## Keputusan rilis
 
 - **R1.** Usulan 100 pertanyaan terverifikasi, 60 pengembangan termasuk 30 awal dan 40 uji akhir terkunci. Kelompokkan pertanyaan dengan bukti sama sebelum membagi data. Bekukan konfigurasi dan ambang sebelum membuka uji akhir. Target sementara berupa pelestarian bukti ≥95%, Recall@10 ≥0,85 dan MRR@10 ≥0,70. Laporkan juga Recall@5, Complete evidence@10, penyebut, kegagalan, p50/p95, memori, ukuran dan waktu pembangunan indeks. Pisahkan skor menyeluruh dari subset dengan bukti lengkap di indeks. Pemilik produk menilai fungsi, kualitas dan biaya secara terpisah.

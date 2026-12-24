@@ -47,3 +47,6 @@ data/raw/**
 !data/raw/
 !data/raw/**/
 !data/raw/**/.gitkeep
+
+# Preview CLI outputs and VLM caches (may contain document content)
+data/parsed/
