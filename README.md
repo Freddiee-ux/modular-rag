@@ -383,6 +383,31 @@ uv run python -m rag.cli validate-config --config configs/datasets/generic.yaml
 uv run pytest
 ```
 
+### Chunking dari hasil M3 (M4)
+
+Jalankan `uv run alembic upgrade head` untuk membuat tabel `chunk_sets` dan `chunks`.
+Tambahkan bagian berikut pada YAML dataset yang sudah diimpor dan disiapkan.
+
+```yaml
+chunking:
+  tokenizer_path: models/encoder/tokenizer.json
+  max_tokens: 80
+  overlap: 8
+  encoder_max_tokens: 128
+  document_prefix: ""
+```
+
+Pakai `tokenizer.json` lokal beserta post-processor token khusus dari revisi encoder yang sama. Sesuaikan batas input dan prefix dengan kontrak encoder. Path relatif dihitung dari akar proyek. Nilai di atas adalah contoh konfigurasi.
+
+```sh
+uv run rag chunk -c configs/datasets/generic.yaml
+uv run rag chunk -c configs/datasets/generic.yaml --version-id UUID
+```
+
+Perintah menjalankan recursive pada versi aktif terbaru dengan asesmen `PASS` dan konfigurasi parsing, normalisasi, serta kualitas yang cocok. Jika M3 disiapkan dengan override CLI, masukkan nilai parsing yang sama ke YAML sebelum chunking. Output JSON memuat ID kumpulan dan ID chunk terurut. Pengulangan identik memakai kembali ID. Perubahan parameter atau artefak tokenizer menghasilkan kumpulan terpisah.
+
+Setiap chunk menyimpan hitungan token isi dan input encoder, serta rentang normalisasi dan hasil ekstraksi M3 per blok. Nomor halaman dicatat jika tersedia. Rentang raw mengacu pada teks hasil ekstraksi M3, mengikuti referensi blok ke dokumen asli.
+
 ---
 
 ## 15. ERD Database
@@ -527,19 +552,20 @@ uv run ruff format --check .
 | Infrastruktur PostgreSQL (`docker-compose.yml`, `.env.example`) | **Implemented** | PostgreSQL 16 + healthcheck + named volume |
 | Konfigurasi (`rag.core.config`) & Logging (`rag.core.logging`) | **Implemented** | `Settings` dan YAML `DatasetPipelineConfig` terpisah |
 | Koneksi Database (`rag.core.database`) | **Implemented** | SQLAlchemy 2.x + Psycopg 3 sync + `session_scope` |
-| Model ORM (`rag.models.*`) & Migrasi Alembic (`migrations/`) | **Implemented** | Sembilan tabel inti (`0001`–`0003`: registry ingestion + parsing, normalisasi, dan quality assessment) |
+| Model ORM (`rag.models.*`) & Migrasi Alembic (`migrations/`) | **Implemented** | `0001`–`0004`: registry ingestion, hasil M3, dan kumpulan chunk berversi |
 | Kontrak Data (`rag.ingestion.schemas`, `rag.parsing.schemas`) | **Implemented** | Pydantic v2 models & enums lengkap untuk ingestion, parsing, normalisasi, dan quality gate |
-| CLI (`rag.cli`) | **Implemented** | `validate-config`, `db-check`, `ingest`, `parse`, `prepare`, dan `revalidate` |
+| CLI (`rag.cli`) | **Implemented** | `validate-config`, `db-check`, `ingest`, `parse`, `prepare`, `revalidate`, dan `chunk` |
 | Automated Tests (`tests/`) | **Implemented** | Unit tests + isolated PostgreSQL integration tests |
 | Inventaris dan validasi | **Tersedia** | Satu jalur inventaris lokal untuk setiap konfigurasi dataset |
 | Hashing | **Implemented** | SHA-256 streaming |
 | Raw Storage (`LocalRawStorage`) | **Implemented** | Salinan raw berversi dan verifikasi integritas |
 | Repository (`IngestionRepository`) & Pipeline (`IngestionPipeline`) | **Implemented** | Registry PostgreSQL, impor file dan sinkronisasi folder |
 | Parsing & Normalisasi (`rag.parsing.*`) | **Implemented** | `parse_document()` tunggal berbasis `docling-slim` dengan mode gambar `none`, `ocr` (RapidOCR lokal), atau `vlm` (Gemma OpenAI-compatible + cache disk per gambar), normalisasi NFC dengan `span_map`, quality gate `PASS`/`REVIEW`/`FAILED`, preview Markdown (`preview.py`), `ParsingRepository`, dan `PreparationPipeline` |
-| Chunking, Embedding, Indexing, Retrieval, Generation, Evaluation | **Future** | Milestone M4 dan berikutnya |
+| Chunking (`rag.chunking`) | **Implemented** | Recursive dengan batas token lokal dan pelacakan rentang sumber |
+| Embedding, Indexing, Retrieval, Generation, Evaluation | **Future** | Milestone M5 dan berikutnya |
 
 ---
 
 ## 19. Rencana Implementasi Berikutnya
 
-M4 menangani chunking (`fixed-token` dan `recursive`) dari teks bersih berstatus `PASS` dengan pelacakan rentang sumber lintas blok dan lintas halaman. Lihat [rencana implementasi](IMPLEMENTATION-PLAN.md) dan [laporan M3](docs/milestones/M3.md).
+M5 membangun indeks BM25 dan dense dari ID chunk M4. Lihat [rencana implementasi](IMPLEMENTATION-PLAN.md) dan [laporan M4](docs/milestones/M4.md).

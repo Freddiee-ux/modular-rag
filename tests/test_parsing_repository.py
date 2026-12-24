@@ -248,7 +248,7 @@ def test_alembic_migration_0003_chain_and_offline_sql(
     config = _offline_alembic_config(project_root)
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == [MIGRATION_0003_ID]
+    assert script.get_revision("0004_chunking_schema").down_revision == MIGRATION_0003_ID
     rev = script.get_revision(MIGRATION_0003_ID)
     assert rev is not None
     assert len(rev.revision) <= 32

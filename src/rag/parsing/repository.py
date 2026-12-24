@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy import ColumnElement, func, select
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session, aliased, contains_eager
 
 from rag.models import (
     Document,
@@ -261,6 +261,7 @@ class ParsingRepository:
                     ParsedBlockRecord,
                     NormalizedBlockRecord.parsed_block_id == ParsedBlockRecord.parsed_block_id,
                 )
+                .options(contains_eager(NormalizedBlockRecord.parsed_block))
                 .where(
                     ParsedBlockRecord.parsed_document_id == parsed_document_id,
                     NormalizedBlockRecord.normalization_version == normalization_version,
@@ -399,6 +400,7 @@ class ParsingRepository:
         parser_config_hash: str,
         normalization_version: str,
         quality_config_hash: str | None = None,
+        version_id: uuid.UUID | None = None,
     ) -> list[tuple[Document, DocumentVersion, ParsedDocumentRecord]]:
         """Return active latest versions whose current quality decision is ``PASS``."""
         conditions = [
@@ -416,6 +418,8 @@ class ParsingRepository:
             conditions.append(
                 DocumentQualityAssessmentRecord.quality_config_hash == quality_config_hash
             )
+        if version_id is not None:
+            conditions.append(DocumentVersion.version_id == version_id)
 
         rows = self.session.execute(
             select(Document, DocumentVersion, ParsedDocumentRecord)

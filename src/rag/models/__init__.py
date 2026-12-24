@@ -1,6 +1,7 @@
 """SQLAlchemy ORM models registered on the shared declarative Base."""
 
 from rag.models.base import Base
+from rag.models.chunk import Chunk, ChunkSet
 from rag.models.dataset import Dataset
 from rag.models.document import Document
 from rag.models.document_version import DocumentVersion
@@ -16,6 +17,8 @@ from rag.models.quality_assessment import (
 
 __all__ = [
     "Base",
+    "Chunk",
+    "ChunkSet",
     "Dataset",
     "Document",
     "DocumentQualityAssessment",

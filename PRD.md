@@ -126,7 +126,7 @@ Gangguan layanan dan indeks tidak tersedia mengikuti jalur kesalahan teknis. Sta
 | Pengujian | pytest ≥8.3, <9 dan Ruff ≥0.9, <1 | Tercantum. Unit test, integration test, lint dan format |
 | Parsing |  | Belum dipilih. Satu alat untuk PDF, DOCX, Markdown dan TXT. Kemampuan membaca gambar masih perlu diuji. |
 | Normalisasi | Python unicodedata dan re, aturan berversi | Kandidat. Pertahankan peta perubahan ke sumber |
-| Chunking | Fixed-token dan recursive, tokenizer sesuai encoder | Strategi R1. Implementasi dan parameter belum dipilih |
+| Chunking | Recursive, tokenizer sesuai encoder | Tersedia di M4. Parameter produksi menunggu evaluasi |
 | Lexical retrieval | BM25, kandidat BM25S dengan indeks lokal | Metode R1. Library belum ditetapkan. Simpan manifest di PostgreSQL |
 | Dense retrieval | Sentence Transformers dan kandidat multilingual-e5-base | Usulan eksperimen. Catat revisi, dimensi, prefix, normalisasi dan fungsi jarak |
 | Pencarian vektor | Pencarian eksak dahulu, HNSW bila dibutuhkan | Usulan. Ukur kehilangan recall terhadap pencarian eksak serta biaya bangun indeks |
@@ -148,7 +148,7 @@ Gangguan layanan dan indeks tidak tersedia mengikuti jalur kesalahan teknis. Sta
 | 05 · Registry | Bandingkan versi, salin raw secara aman, verifikasi hash, daftarkan versi dan hasil per file | Run ulang tidak menduplikasi versi. Gagal tulis tidak menghasilkan versi siap dipakai |
 | 06 · Parsing | Teruskan setiap versi file ke `parse_document()` dengan alat yang sama. Simpan blok sesuai urutan baca. | Catat versi alat, teks, lokasi sumber yang tersedia dan bagian yang gagal dibaca. |
 | 07 · Normalisasi | Rapikan spasi dan karakter dengan aturan berversi. Pertahankan angka, tanda negatif, unit, kode dan referensi | Teks asli tetap ada. Rentang bersih dapat dilacak balik. Hanya PASS lanjut |
-| 08 · Chunking | Bagi per token atau rekursif. Simpan semua rentang sumber, termasuk lintas halaman | Tidak ada pemotongan diam-diam. Uji overlap dan bukti pada batas chunk |
+| 08 · Chunking | Bagi secara rekursif. Simpan semua rentang sumber, termasuk lintas halaman | Tidak ada pemotongan diam-diam. Uji overlap dan bukti pada batas chunk |
 | 09 · Embedding | Khusus dense, encode batch dengan tokenizer dan revisi yang sesuai. Tolak dimensi salah atau nilai tidak valid | Setiap ID punya vektor valid atau alasan gagal. Retry hanya item yang perlu |
 | 10 · Indexing | Bangun struktur pencarian pada snapshot kandidat. Periksa ID, versi aktif dan jumlah | Snapshot lengkap dipublikasikan secara atomik. Kegagalan mempertahankan snapshot lama dan menampilkan status usang |
 | 11 · Query | Validasi pertanyaan, dataset yang dapat diakses, metode, K dan batas panjang | Tolak masukan kosong. Bekukan snapshot per permintaan |
@@ -360,7 +360,7 @@ Selalu tampilkan pembilang dan penyebut. Penyebut nol berarti tidak dapat dinila
 | Eksperimen | Variabel yang diubah | Yang dipertahankan | Dasar keputusan |
 |---|---|---|---|
 | E01 | Format dan struktur dokumen | Satu alat, versi dan konfigurasi yang sama, bukti acuan per file | Cakupan format, kelengkapan bukti, urutan baca, lokasi, waktu dan biaya |
-| E02 | Fixed-token dan recursive | Teks bersih, tokenizer, retriever | Bukti utuh, jumlah chunk, recall, biaya |
+| E02 | Parameter recursive | Teks bersih, tokenizer, retriever | Bukti utuh, jumlah chunk, recall, biaya |
 | E03 | BM25 dan dense | Manifest chunk, pertanyaan dan nilai K | MRR, recall, kegagalan unik, latency |
 | E04 · opsional | Hybrid atau reranker satu per satu | Snapshot dan baseline terpilih | Peningkatan dibanding tambahan waktu dan memori |
 | E05 | Deduplikasi dan batas konteks | Kandidat dan model tetap | Bukti yang hilang dari prompt dan total token |
@@ -391,7 +391,7 @@ Untuk setiap fakta yang gagal, catat titik pertama kehilangan. Bila bukti ada di
 | M1 · FR-01 | Inventaris dan validasi umum | Dua dataset memakai pemrosesan identik. Uji ulang setelah menghapus pemilihan adapter |
 | M2 · FR-02 | Impor file, sinkronisasi folder, hash, raw, registrasi dan CLI | Ulang tanpa duplikasi, ubah, hapus, pulihkan, uji scan gagal dan impor parsial |
 | M3 · FR-03–04 | Baca semua format melalui `parse_document()`, lalu bersihkan teks | Uji setiap format dengan alat yang sama. Lacak bukti yang hilang, termasuk informasi dalam tabel dan gambar. |
-| M4 · FR-05 | chunking dan pemetaan rentang | Dua strategi berjalan tanpa parsing ulang. Bukti lintas halaman dapat dirunut |
+| M4 · FR-05 | Chunking recursive dan pemetaan rentang | Perubahan parameter berjalan tanpa parsing ulang. Bukti lintas halaman dapat dirunut |
 | M5 · FR-06 | indexing, retrieval dan migrasi pgvector | BM25 mandiri terlebih dahulu, kemudian dense mandiri. Bandingkan ID dan performa |
 | M6 · FR-07–09 | evaluation dan experiments | Laporan R1 dengan regresi per query, pengukuran biaya dan uji teknis dataset B |
 | M7 · FR-10–12 | query, retrieval dan context | Prompt dapat direkonstruksi, kehilangan bukti dan batas token dapat dijelaskan |

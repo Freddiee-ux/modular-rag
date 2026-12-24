@@ -377,6 +377,25 @@ class NormalizationConfig(BaseModel):
         return _config_hash(self.model_dump(mode="json"))
 
 
+class ChunkingConfig(BaseModel):
+    """Local tokenizer and input budget for recursive chunking."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    strategy: Literal["recursive"] = "recursive"
+    tokenizer_path: Path
+    max_tokens: int = Field(gt=0)
+    overlap: int = Field(default=0, ge=0)
+    encoder_max_tokens: int = Field(gt=0)
+    document_prefix: str = ""
+
+    @model_validator(mode="after")
+    def _validate_overlap(self) -> ChunkingConfig:
+        if self.overlap >= self.max_tokens:
+            raise ValueError("Chunk overlap must be smaller than max_tokens.")
+        return self
+
+
 class DatasetPipelineConfig(BaseModel):
     """Complete validated YAML configuration for a dataset ingestion pipeline."""
 
@@ -388,6 +407,7 @@ class DatasetPipelineConfig(BaseModel):
     storage: StorageConfig
     parsing: ParsingConfig = Field(default_factory=ParsingConfig)
     normalization: NormalizationConfig = Field(default_factory=NormalizationConfig)
+    chunking: ChunkingConfig | None = None
 
     @model_validator(mode="after")
     def _resolve_and_validate_paths(self, info: ValidationInfo) -> DatasetPipelineConfig:
@@ -408,6 +428,8 @@ class DatasetPipelineConfig(BaseModel):
         self.storage.raw_path = resolved_raw
         if self.parsing.artifacts_path is not None:
             self.parsing.artifacts_path = _resolve_path(self.parsing.artifacts_path, root)
+        if self.chunking is not None:
+            self.chunking.tokenizer_path = _resolve_path(self.chunking.tokenizer_path, root)
         return self
 
 

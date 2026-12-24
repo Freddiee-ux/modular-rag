@@ -52,13 +52,13 @@ Data engineer memeriksa perubahan dari hasil ekstraksi ke teks bersih dan menent
 | FR-04.3 | Keputusan dokumen | Berikan tepat satu status akhir per input pada jalur ingestion yang dipilih. PASS masuk indeks, REVIEW menunggu pemeriksaan, FAILED memerlukan perbaikan. | Dari 10 input dengan 7 PASS, 2 REVIEW, dan 1 FAILED, hanya 7 dokumen yang dapat menyumbang chunk. |
 | FR-04.4 | Pemrosesan ulang | Simpan hasil pemeriksaan dan alasan koreksi. Jalankan kembali validasi setelah koreksi. | Dokumen REVIEW hanya masuk indeks setelah lolos validasi ulang. Riwayat sebelumnya tetap terbaca. |
 
-## FR-05 — Mengganti strategi chunking
+## FR-05 — Membagi teks dan melacak rentang sumber
 
-Peneliti memilih dokumen tervalidasi, strategi, batas token, overlap, dan tokenizer. Sistem menghasilkan kumpulan chunk berversi.
+Peneliti memilih dokumen tervalidasi, batas token, overlap, dan tokenizer. Sistem menjalankan recursive dan menghasilkan kumpulan chunk berversi.
 
 | ID | Aspek | Perilaku yang diusulkan | Contoh uji penerimaan |
 |---|---|---|---|
-| FR-05.1 | Pertukaran strategi | Jalankan fixed-token dan recursive pada versi teks bersih yang sama. | Pergantian strategi menghasilkan kumpulan chunk terpisah tanpa menjalankan parser ulang. |
+| FR-05.1 | Konfigurasi chunking | Jalankan recursive pada versi teks bersih yang tersimpan. | Konfigurasi identik memakai kembali ID chunk. Perubahan parameter menghasilkan kumpulan terpisah tanpa parsing ulang. |
 | FR-05.2 | Batas input | Periksa ukuran positif, overlap lebih kecil dari ukuran chunk, dan batas encoder termasuk prefix serta token khusus. | Overlap sebesar ukuran chunk ditolak. Input terlalu panjang ditandai atau dipecah ulang sebelum encoding. |
 | FR-05.3 | Pelacakan sumber | Catat ID versi dokumen, rentang teks asal, urutan, halaman jika tersedia, dan jumlah token. | Chunk yang melintasi halaman dapat dirunut ke kedua bagian sumber. |
 | FR-05.4 | Cakupan bukti | Periksa teks yang terlewat dan bukti yang terpecah. Bedakan bukti lengkap dalam satu chunk dan bukti yang membutuhkan beberapa chunk. | Kutipan di batas dua chunk tidak dianggap hilang jika seluruh rentangnya masih dapat dipulihkan. |

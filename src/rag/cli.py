@@ -377,6 +377,35 @@ def prepare(
         raise typer.Exit(code=1)
 
 
+@app.command("chunk")
+def chunk(
+    config: Annotated[Path, typer.Option("--config", "-c", help="Dataset YAML configuration.")],
+    version_id: Annotated[
+        UUID | None, typer.Option("--version-id", help="Chunk one eligible document version.")
+    ] = None,
+) -> None:
+    """Build chunk sets from stored normalized results that passed the quality gate."""
+    pipeline_config = _load_and_validate_config(config)
+    if pipeline_config.chunking is None:
+        typer.secho("A chunking section is required.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    settings = _load_database_settings()
+    configure_logging(settings.log_level)
+    engine = create_db_engine(settings=settings)
+    try:
+        from rag.chunking.pipeline import chunk_dataset
+
+        report = chunk_dataset(pipeline_config, engine, version_id=version_id)
+    except (OSError, ValueError, SQLAlchemyError) as exc:
+        typer.secho(f"Chunking failed: {_format_cli_error(exc)}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    finally:
+        engine.dispose()
+    typer.echo(json.dumps(report, ensure_ascii=False))
+    if report["failed"] or (version_id is not None and report["ineligible"]):
+        raise typer.Exit(code=1)
+
+
 @app.command("revalidate")
 def revalidate(
     config: Annotated[

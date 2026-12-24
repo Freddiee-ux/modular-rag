@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from rag.core.config import get_project_root
 from rag.core.database import create_db_engine, create_session_factory
 from rag.models import (
+    Chunk,
+    ChunkSet,
     Dataset,
     Document,
     DocumentQualityAssessment,
@@ -121,6 +123,8 @@ def db_session(db_session_factory: sessionmaker[Session]) -> Iterator[Session]:
         yield session
     finally:
         session.rollback()
+        session.execute(delete(Chunk))
+        session.execute(delete(ChunkSet))
         session.execute(update(DocumentQualityAssessment).values(parent_assessment_id=None))
         session.execute(delete(DocumentQualityAssessment))
         session.execute(delete(NormalizedBlock))
