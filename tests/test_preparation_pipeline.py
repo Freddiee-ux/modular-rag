@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 import uuid
 from collections.abc import Sequence
 from contextlib import contextmanager
@@ -151,18 +153,26 @@ class _FakeRepository:
     ) -> SimpleNamespace | None:
         key = (version_id, parser_name, parser_version, parser_config_hash)
         for rec in self.session.state["parsed_documents"].values():
-            if (rec.version_id, rec.parser_name, rec.parser_version, rec.parser_config_hash) == key:
+            profile = (rec.version_id, rec.parser_name, rec.parser_version, rec.parser_config_hash)
+            if rec.is_current and profile == key:
                 return rec
         return None
 
     def save_parsed_document(
-        self, version_id: uuid.UUID, parsed: ParsedDocument
+        self,
+        version_id: uuid.UUID,
+        parsed: ParsedDocument,
+        *,
+        supersedes: SimpleNamespace | None = None,
     ) -> SimpleNamespace:
+        if supersedes is not None:
+            supersedes.is_current = False
         record_id = uuid.uuid4()
         dumped = parsed.model_dump(mode="json")
         record = SimpleNamespace(
             parsed_document_id=record_id,
             version_id=version_id,
+            is_current=True,
             **{k: dumped[k] for k in dumped if k not in ("version_id", "blocks")},
         )
         self.session.state["parsed_documents"][record_id] = record
@@ -502,6 +512,73 @@ def test_prepare_dataset_missing_raw_file_recovers_on_subsequent_run(
     assert len(db.committed["parsed_documents"]) == 2
 
 
+@pytest.mark.parametrize(
+    ("visual_status", "reason"),
+    [
+        (None, None),
+        (VisualStatus.OCR_FAILED, "ocr_conversion_failed"),
+        (VisualStatus.VLM_FAILED, "vlm_request_failed"),
+    ],
+    ids=["parse-failed", "ocr-failed", "vlm-failed"],
+)
+def test_prepare_retries_document_and_image_failures(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    visual_status: VisualStatus | None,
+    reason: str | None,
+) -> None:
+    db, config = _FakeDatabase(), _build_unit_config(tmp_path)
+    _, version = _add_managed_version(
+        db, config, source_id="guide.txt", content=b"Operational procedure with enough text."
+    )
+    if visual_status is not None:
+        config.parsing.image_mode = (
+            ImageProcessingMode.OCR
+            if visual_status == VisualStatus.OCR_FAILED
+            else ImageProcessingMode.VLM
+        )
+        config.parsing.vlm_api_url = "http://localhost/v1/chat/completions"
+
+    def fail_once(file_path: Path, **kwargs: Any) -> ParsedDocument:
+        if db.committed["parsed_documents"]:
+            return _parse_text_file(file_path, **kwargs)
+        if reason is None:
+            return _make_parsed(
+                config.parsing,
+                version.version_id,
+                status=ParseStatus.FAILED,
+                error_message="Temporary conversion failure",
+            )
+        assert visual_status is not None
+        parsed = _parse_text_file(file_path, **kwargs)
+        image = ParsedBlock(
+            block_index=1,
+            block_type=BlockType.IMAGE,
+            raw_text="",
+            source_ref="#/pictures/0",
+            visual_status=visual_status,
+        )
+        parsed.blocks.append(image)
+        parsed.visual_limitations.append(
+            VisualLimitation(block_index=1, source_ref=image.source_ref, reason=reason)
+        )
+        return parsed
+
+    _patch_unit_pipeline(monkeypatch, parse_fn=fail_once)
+    pipeline = PreparationPipeline(config, db)  # type: ignore[arg-type]
+
+    first = pipeline.prepare_dataset("sample")
+    assert first.failed == (reason is None)
+    assert first.visual_limitations_total == (reason is not None)
+
+    recovered = pipeline.prepare_dataset("sample")
+    assert (recovered.processed, recovered.passed, recovered.visual_limitations_total) == (1, 1, 0)
+    assert pipeline.prepare_dataset("sample").skipped == 1
+    old, current = db.committed["parsed_documents"].values()
+    assert old.version_id == current.version_id == version.version_id
+    assert (old.is_current, current.is_current) == (False, True)
+
+
 def test_prepare_dataset_propagates_converter_init_error_immediately(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -723,6 +800,33 @@ def test_vlm_preparation_forwards_key_and_dataset_cache_dir_without_persisting_k
     assert secret not in report.model_dump_json()
     assert secret not in repr(db.committed)
     assert secret not in config.model_dump_json()
+
+
+def test_vlm_preparation_reprocesses_legacy_results_without_discarding_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db, config = _FakeDatabase(), _vlm_pipeline_config(tmp_path)
+    _add_managed_version(db, config, source_id="guide.txt", content=b"Guide for procedure AB-12.")
+    hooks = _patch_unit_pipeline(monkeypatch)
+    pipeline = PreparationPipeline(config, db, vlm_api_key="test-key")  # type: ignore[arg-type]
+    legacy_payload = json.dumps(
+        config.parsing.model_dump(mode="json", exclude_none=True),
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    legacy_hash = hashlib.sha256(legacy_payload.encode()).hexdigest()
+    with monkeypatch.context() as patch:
+        patch.setattr(type(config.parsing), "config_hash", lambda self: legacy_hash)
+        legacy = pipeline.prepare_dataset("sample")
+
+    refreshed = pipeline.prepare_dataset("sample")
+    rerun = pipeline.prepare_dataset("sample")
+
+    assert refreshed.processed == 1
+    assert refreshed.items[0].version_id == legacy.items[0].version_id
+    assert rerun.skipped == 1
+    assert len(hooks.parse_calls) == 2
+    assert len(db.committed["parsed_documents"]) == 2
 
 
 def test_non_vlm_preparation_passes_no_cache_dir(

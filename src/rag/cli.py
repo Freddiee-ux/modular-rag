@@ -402,7 +402,10 @@ def chunk(
     finally:
         engine.dispose()
     typer.echo(json.dumps(report, ensure_ascii=False))
-    if report["failed"] or (version_id is not None and report["ineligible"]):
+    if not report["chunk_count"]:
+        typer.secho("No chunks available for this selection.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    if report["failed"]:
         raise typer.Exit(code=1)
 
 

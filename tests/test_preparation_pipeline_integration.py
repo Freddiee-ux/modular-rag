@@ -144,17 +144,14 @@ def test_integration_prepare_isolation_idempotency_norm_bump_and_revalidation(
     )
     assert parsed_count_before == 6
 
+    parse_document = pipeline_module.parse_document
+
+    def retry_only_failed(path: Path, **kwargs):
+        assert path.name == "corrupt.docx"
+        return parse_document(path, **kwargs)
+
     with monkeypatch.context() as patched:
-        patched.setattr(
-            pipeline_module,
-            "parse_document",
-            lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("Must not re-parse")),
-        )
-        patched.setattr(
-            pipeline_module,
-            "build_docling_converter",
-            lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("Must not init Docling")),
-        )
+        patched.setattr(pipeline_module, "parse_document", retry_only_failed)
 
         repeat_a = prep_a.prepare_dataset("dataset_a")
         assert (
@@ -163,7 +160,7 @@ def test_integration_prepare_isolation_idempotency_norm_bump_and_revalidation(
             repeat_a.passed,
             repeat_a.review,
             repeat_a.failed,
-        ) == (0, 4, 2, 1, 1)
+        ) == (1, 3, 2, 1, 1)
 
         config_a.normalization.rule_version = "norm-v2"
         bumped_a = prep_a.prepare_dataset("dataset_a")
@@ -179,7 +176,15 @@ def test_integration_prepare_isolation_idempotency_norm_bump_and_revalidation(
     parsed_count_after = db_session.scalar(
         select(func.count(ParsedDocumentRecord.parsed_document_id))
     )
-    assert parsed_count_after == parsed_count_before
+    assert parsed_count_after == parsed_count_before + 2
+    corrupt_item = next(item for item in bumped_a.items if item.source_id == "corrupt.docx")
+    corrupt_attempts = db_session.scalars(
+        select(ParsedDocumentRecord).where(
+            ParsedDocumentRecord.version_id == corrupt_item.version_id
+        )
+    ).all()
+    assert len(corrupt_attempts) == 3
+    assert sum(attempt.is_current for attempt in corrupt_attempts) == 1
 
     review_item = next(item for item in bumped_a.items if item.source_id == "diagram.md")
     approved = prep_a.revalidate_version(

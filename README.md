@@ -357,6 +357,10 @@ uv run rag prepare --config configs/datasets/joss.yaml --image-mode vlm --allow-
 uv run rag revalidate --config configs/datasets/generic.yaml --version-id <UUID> --reason "manual review" --approve-review
 ```
 
+Cache gambar VLM hanya dipakai ulang jika gambar, endpoint, model, prompt, dan `vlm_max_tokens` cocok. Cache lama tidak dipakai lagi. Untuk dataset yang sudah diproses dengan VLM lama, jalankan `prepare` lalu `chunk` dengan konfigurasi yang sama; gunakan `--version-id` pada keduanya jika hanya ingin memproses satu versi. Hasil lama tetap tersimpan sebagai riwayat. `prepare` dapat kembali memanggil endpoint yang diizinkan. Hasil OCR dan `none` tidak perlu diproses ulang.
+
+Setelah `uv run alembic upgrade head`, jalankan `prepare` ulang dengan konfigurasi yang sama untuk mencoba lagi parsing yang gagal atau gambar yang gagal diekstrak oleh OCR/VLM. Setiap percobaan menyimpan hasilnya sendiri; percobaan terbaru menjadi acuan `revalidate` dan `chunk`. Gambar yang kosong atau sengaja dilewati tidak memicu percobaan ulang. Downgrade ke skema lama ditolak jika sudah ada beberapa hasil untuk profil yang sama, agar riwayat tidak hilang.
+
 ### Ringkasan Urutan Setup Lengkap
 
 **Bash/Zsh:**
@@ -405,6 +409,8 @@ uv run rag chunk -c configs/datasets/generic.yaml --version-id UUID
 ```
 
 Perintah menjalankan recursive pada versi aktif terbaru dengan asesmen `PASS` dan konfigurasi parsing, normalisasi, serta kualitas yang cocok. Jika M3 disiapkan dengan override CLI, masukkan nilai parsing yang sama ke YAML sebelum chunking. Output JSON memuat ID kumpulan dan ID chunk terurut. Pengulangan identik memakai kembali ID. Perubahan parameter atau artefak tokenizer menghasilkan kumpulan terpisah.
+
+Untuk item `ineligible`, JSON menyertakan `reason`: misalnya `not_prepared`, `parser_profile_mismatch`, `normalization_missing`, `quality_profile_mismatch`, `quality_review`, atau `quality_failed`. `version_not_active_latest` berarti versi yang diminta bukan versi aktif terbaru dalam dataset itu. CLI keluar dengan kode 1 jika tidak ada chunk yang tersedia atau ada kegagalan penulisan. Batch dengan chunk yang tersedia tetap dapat sukses meskipun sebagian dokumen tidak lolos.
 
 Setiap chunk menyimpan hitungan token isi dan input encoder, serta rentang normalisasi dan hasil ekstraksi M3 per blok. Nomor halaman dicatat jika tersedia. Rentang raw mengacu pada teks hasil ekstraksi M3, mengikuti referensi blok ke dokumen asli.
 
@@ -552,7 +558,7 @@ uv run ruff format --check .
 | Infrastruktur PostgreSQL (`docker-compose.yml`, `.env.example`) | **Implemented** | PostgreSQL 16 + healthcheck + named volume |
 | Konfigurasi (`rag.core.config`) & Logging (`rag.core.logging`) | **Implemented** | `Settings` dan YAML `DatasetPipelineConfig` terpisah |
 | Koneksi Database (`rag.core.database`) | **Implemented** | SQLAlchemy 2.x + Psycopg 3 sync + `session_scope` |
-| Model ORM (`rag.models.*`) & Migrasi Alembic (`migrations/`) | **Implemented** | `0001`–`0004`: registry ingestion, hasil M3, dan kumpulan chunk berversi |
+| Model ORM (`rag.models.*`) & Migrasi Alembic (`migrations/`) | **Implemented** | `0001`–`0005`: registry ingestion, riwayat percobaan parsing, dan kumpulan chunk berversi |
 | Kontrak Data (`rag.ingestion.schemas`, `rag.parsing.schemas`) | **Implemented** | Pydantic v2 models & enums lengkap untuk ingestion, parsing, normalisasi, dan quality gate |
 | CLI (`rag.cli`) | **Implemented** | `validate-config`, `db-check`, `ingest`, `parse`, `prepare`, `revalidate`, dan `chunk` |
 | Automated Tests (`tests/`) | **Implemented** | Unit tests + isolated PostgreSQL integration tests |

@@ -92,13 +92,14 @@ class ParsingRepository:
         parser_version: str,
         parser_config_hash: str,
     ) -> ParsedDocumentRecord | None:
-        """Look up an existing parse output by version and exact parser configuration."""
+        """Look up the current parse output by version and exact parser configuration."""
         return self.session.scalars(
             select(ParsedDocumentRecord).where(
                 ParsedDocumentRecord.version_id == version_id,
                 ParsedDocumentRecord.parser_name == parser_name,
                 ParsedDocumentRecord.parser_version == parser_version,
                 ParsedDocumentRecord.parser_config_hash == parser_config_hash,
+                ParsedDocumentRecord.is_current.is_(True),
             )
         ).one_or_none()
 
@@ -106,10 +107,29 @@ class ParsingRepository:
         self,
         version_id: uuid.UUID,
         parsed: ParsedDocument,
+        *,
+        supersedes: ParsedDocumentRecord | None = None,
     ) -> ParsedDocumentRecord:
-        """Persist a ``ParsedDocument`` and its ordered ``ParsedBlock`` records."""
+        """Persist an attempt and its blocks without replacing a previous attempt's data."""
         if parsed.version_id is not None and parsed.version_id != version_id:
             raise ValueError("ParsedDocument.version_id does not match the target version_id.")
+        if supersedes is not None:
+            profile = (
+                version_id,
+                parsed.parser_name,
+                parsed.parser_version,
+                parsed.parser_config_hash,
+            )
+            previous_profile = (
+                supersedes.version_id,
+                supersedes.parser_name,
+                supersedes.parser_version,
+                supersedes.parser_config_hash,
+            )
+            if not supersedes.is_current or previous_profile != profile:
+                raise ValueError("A retry must supersede the current attempt for the same profile.")
+            supersedes.is_current = False
+            self.session.flush()
 
         record = ParsedDocumentRecord(
             version_id=version_id,
@@ -402,7 +422,7 @@ class ParsingRepository:
         quality_config_hash: str | None = None,
         version_id: uuid.UUID | None = None,
     ) -> list[tuple[Document, DocumentVersion, ParsedDocumentRecord]]:
-        """Return active latest versions whose current quality decision is ``PASS``."""
+        """Return active latest versions whose current parse attempt is assessed ``PASS``."""
         conditions = [
             Document.dataset_id == dataset_id,
             Document.is_active.is_(True),
@@ -410,6 +430,7 @@ class ParsingRepository:
             ParsedDocumentRecord.parser_name == parser_name,
             ParsedDocumentRecord.parser_version == parser_version,
             ParsedDocumentRecord.parser_config_hash == parser_config_hash,
+            ParsedDocumentRecord.is_current.is_(True),
             DocumentQualityAssessmentRecord.normalization_version == normalization_version,
             DocumentQualityAssessmentRecord.is_current.is_(True),
             DocumentQualityAssessmentRecord.decision == QualityDecision.PASS.value,
@@ -437,3 +458,48 @@ class ParsingRepository:
             .order_by(Document.source_id.asc())
         ).all()
         return [(document, version, parsed_doc) for document, version, parsed_doc in rows]
+
+    def chunk_ineligible_reason(
+        self,
+        dataset_id: str,
+        version_id: uuid.UUID,
+        *,
+        parser_name: str,
+        parser_version: str,
+        parser_config_hash: str,
+        normalization_version: str,
+        quality_config_hash: str,
+    ) -> str:
+        """Explain why an item was excluded by ``list_passed_versions``."""
+        active_version = self.session.scalar(
+            select(DocumentVersion.version_id)
+            .join(Document, Document.document_id == DocumentVersion.document_id)
+            .where(
+                DocumentVersion.version_id == version_id,
+                Document.dataset_id == dataset_id,
+                Document.is_active.is_(True),
+                _is_latest_version(),
+            )
+        )
+        if active_version is None:
+            return "version_not_active_latest"
+
+        parsed = self.get_parsed_document(
+            version_id, parser_name, parser_version, parser_config_hash
+        )
+        if parsed is None:
+            has_parse = self.session.scalar(
+                select(
+                    select(ParsedDocumentRecord.parsed_document_id)
+                    .where(ParsedDocumentRecord.version_id == version_id)
+                    .exists()
+                )
+            )
+            return "parser_profile_mismatch" if has_parse else "not_prepared"
+
+        assessment = self.get_current_assessment(parsed.parsed_document_id, normalization_version)
+        if assessment is None:
+            return "normalization_missing"
+        if assessment.quality_config_hash != quality_config_hash:
+            return "quality_profile_mismatch"
+        return f"quality_{assessment.decision.lower()}"

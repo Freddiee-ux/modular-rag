@@ -672,8 +672,20 @@ def test_vlm_failure_is_isolated_and_not_cached(
     assert len(fake.calls) == 1
 
 
-def test_vlm_cache_is_resumable_and_keyed_by_prompt_and_pixels(
-    tmp_path: Path, vlm_converter: DocumentConverter, fake_vlm: Callable[..., _FakeVlm]
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"vlm_prompt": "Prompt lain."},
+        {"vlm_model": "other/model"},
+        {"vlm_api_url": "https://other.example/v1/chat/completions"},
+        {"vlm_max_tokens": 2048},
+    ],
+)
+def test_vlm_cache_only_reuses_matching_requests(
+    tmp_path: Path,
+    vlm_converter: DocumentConverter,
+    fake_vlm: Callable[..., _FakeVlm],
+    override: dict[str, Any],
 ) -> None:
     fake = fake_vlm(_vlm_result("Diagram A", tokens=5), _vlm_result("Diagram B", tokens=6))
     path = _picture_docx(tmp_path / "cached.docx", [(300, 120)])
@@ -698,9 +710,7 @@ def test_vlm_cache_is_resumable_and_keyed_by_prompt_and_pixels(
     }
     assert VLM_KEY not in entry.read_text(encoding="utf-8")
 
-    changed = _parse_vlm(
-        path, vlm_converter, config=_vlm_config(vlm_prompt="Prompt lain."), vlm_cache_dir=cache
-    )
+    changed = _parse_vlm(path, vlm_converter, config=_vlm_config(**override), vlm_cache_dir=cache)
     assert len(fake.calls) == 2
     assert (
         next(b for b in changed.blocks if b.block_type == BlockType.IMAGE).raw_text == "Diagram B"

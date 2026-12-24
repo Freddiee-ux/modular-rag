@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -14,7 +15,6 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    UniqueConstraint,
     func,
     text,
 )
@@ -35,12 +35,14 @@ class ParsedDocument(Base):
 
     __tablename__ = "parsed_documents"
     __table_args__ = (
-        UniqueConstraint(
+        Index(
+            "uq_parsed_documents_current_profile",
             "version_id",
             "parser_name",
             "parser_version",
             "parser_config_hash",
-            name="uq_parsed_documents_version_parser_config",
+            unique=True,
+            postgresql_where=text("is_current = true"),
         ),
         CheckConstraint("duration_ms >= 0", name="duration_ms_non_negative"),
         Index("ix_parsed_documents_version_id", "version_id"),
@@ -62,6 +64,9 @@ class ParsedDocument(Base):
     parser_config_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     detected_format: Mapped[str | None] = mapped_column(String(64), nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
+    is_current: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
     duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     visual_limitations: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB,

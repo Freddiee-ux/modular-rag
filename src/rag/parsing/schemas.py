@@ -10,6 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from rag.core.config import ImageProcessingMode as ImageProcessingMode
 
+OCR_FAILURE_REASON = "ocr_conversion_failed"
+VLM_FAILURE_REASON = "vlm_request_failed"
+
 
 def _require_non_blank(value: str, *, strip: bool = True) -> str:
     stripped = value.strip()

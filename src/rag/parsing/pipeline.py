@@ -32,6 +32,8 @@ from rag.parsing.parser import (
 from rag.parsing.quality import assess_document_quality, revalidate_assessment
 from rag.parsing.repository import ParsingRepository
 from rag.parsing.schemas import (
+    OCR_FAILURE_REASON,
+    VLM_FAILURE_REASON,
     BlockType,
     NormalizedBlock,
     ParsedBlock,
@@ -369,7 +371,13 @@ class PreparationPipeline:
             review_reason: str | None = None
             normalized: list[NormalizedBlock] | None = None
 
-            if existing_parsed is not None:
+            if existing_parsed is not None and not (
+                existing_parsed.status == ParseStatus.FAILED
+                or any(
+                    gap["reason"] in (OCR_FAILURE_REASON, VLM_FAILURE_REASON)
+                    for gap in existing_parsed.visual_limitations
+                )
+            ):
                 parsed_document_id = existing_parsed.parsed_document_id
                 current_assessment = repo.get_current_assessment(
                     parsed_document_id,
@@ -427,7 +435,9 @@ class PreparationPipeline:
                     vlm_api_key=self._vlm_api_key,
                     vlm_cache_dir=self._vlm_cache_dir(),
                 )
-                parsed_record = repo.save_parsed_document(target.version_id, parsed_doc)
+                parsed_record = repo.save_parsed_document(
+                    target.version_id, parsed_doc, supersedes=existing_parsed
+                )
                 parsed_document_id = parsed_record.parsed_document_id
 
             if normalized is None:

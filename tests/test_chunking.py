@@ -19,6 +19,9 @@ from rag.ingestion.pipeline import IngestionPipeline
 from rag.models import Chunk, ChunkSet, ParsedDocument
 from rag.parsing import pipeline as preparation
 from rag.parsing.normalization import normalize_text_with_spans
+from rag.parsing.repository import ParsingRepository
+from rag.parsing.schemas import DocumentQualityAssessment, ParseStatus, QualityDecision
+from rag.parsing.schemas import ParsedDocument as ParseOutput
 
 
 @pytest.fixture
@@ -191,7 +194,8 @@ def test_chunk_cli_uses_stored_versions_with_atomic_retry(
     config_path = tmp_path / "chunk.yaml"
     config_path.write_text(yaml.safe_dump(config.model_dump(mode="json")), encoding="utf-8")
     runner = CliRunner()
-    args = ["chunk", "-c", str(config_path), "--version-id", str(versions[0])]
+    batch = ["chunk", "-c", str(config_path)]
+    args = [*batch, "--version-id", str(versions[0])]
     first = runner.invoke(cli.app, args)
     assert first.exit_code == 0, first.output
     created = json.loads(first.stdout)
@@ -207,7 +211,24 @@ def test_chunk_cli_uses_stored_versions_with_atomic_retry(
     reused = json.loads(retry.stdout)
     assert reused["reused"] == 1
     assert reused["items"][0]["chunk_ids"] == created["items"][0]["chunk_ids"]
-    assert chunk_dataset(config, engine, version_id=versions[1])["ineligible"] == 1
+    wrong_dataset = chunk_dataset(config, engine, version_id=versions[1])
+    assert wrong_dataset["items"][0]["reason"] == "version_not_active_latest"
+
+    config.parsing.images_scale = 2
+    config_path.write_text(yaml.safe_dump(config.model_dump(mode="json")), encoding="utf-8")
+    mismatch = runner.invoke(cli.app, batch)
+    assert mismatch.exit_code == 1, mismatch.output
+    mismatch_report = json.loads(mismatch.stdout)
+    assert mismatch_report["chunk_count"] == 0
+    assert mismatch_report["items"][0]["reason"] == "parser_profile_mismatch"
+    config.parsing.images_scale = 1
+
+    config.normalization.rule_version = "norm-v2"
+    assert chunk_dataset(config, engine)["items"][0]["reason"] == "normalization_missing"
+    config.normalization.rule_version = "norm-v1"
+    config.normalization.min_non_whitespace_chars += 1
+    assert chunk_dataset(config, engine)["items"][0]["reason"] == "quality_profile_mismatch"
+    config.normalization.min_non_whitespace_chars -= 1
 
     options = config.chunking
     assert options is not None
@@ -233,8 +254,45 @@ def test_chunk_cli_uses_stored_versions_with_atomic_retry(
     assert updated["created"] == 1
     assert updated["items"][0]["chunk_set_id"] != created["items"][0]["chunk_set_id"]
 
-    # A newer, unprepared version must not allow an old PASS to be reused.
+    # A failed retry must not expose chunks created from the previous PASS attempt.
+    repo = ParsingRepository(db_session)
+    previous = db_session.scalars(
+        select(ParsedDocument).where(ParsedDocument.version_id == versions[0])
+    ).one()
+    failed = repo.save_parsed_document(
+        previous.version_id,
+        ParseOutput(
+            parser_name=previous.parser_name,
+            parser_version=previous.parser_version,
+            parser_config_hash=previous.parser_config_hash,
+            status=ParseStatus.FAILED,
+            duration_ms=1,
+            error_message="Temporary conversion failure",
+        ),
+        supersedes=previous,
+    )
+    repo.save_quality_assessment(
+        failed.parsed_document_id,
+        DocumentQualityAssessment(
+            normalization_version=config.normalization.rule_version,
+            quality_config_hash=config.normalization.config_hash(),
+            decision=QualityDecision.FAILED,
+        ),
+    )
+    db_session.commit()
+    with pytest.raises(IntegrityError, match="uq_parsed_documents_version_parser_config"):
+        command.downgrade(alembic_test_config, "0004_chunking_schema")
+
+    assert chunk_dataset(config, engine)["items"][0]["reason"] == "quality_failed"
+    assert db_session.scalar(select(func.count(ChunkSet.chunk_set_id))) == 2
+    db_session.rollback()
+
+    # A newer, unprepared version must not allow old chunks to be reused either.
     (config.source.path / "guide.txt").write_text("Revisi panduan loket.", encoding="utf-8")
     assert IngestionPipeline(config, engine).sync_folder("chunk_a").modified == 1
-    assert chunk_dataset(config, engine, version_id=versions[0])["ineligible"] == 1
-    assert chunk_dataset(config, engine)["ineligible"] == 1
+    stale = chunk_dataset(config, engine, version_id=versions[0])
+    assert stale["items"][0]["reason"] == "version_not_active_latest"
+    config_path.write_text(yaml.safe_dump(config.model_dump(mode="json")), encoding="utf-8")
+    unprepared = runner.invoke(cli.app, batch)
+    assert unprepared.exit_code == 1, unprepared.output
+    assert json.loads(unprepared.stdout)["items"][0]["reason"] == "not_prepared"

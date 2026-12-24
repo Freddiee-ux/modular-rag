@@ -32,6 +32,7 @@ _CREDENTIAL_QUERY_KEYS = frozenset({"key", "api_key", "apikey", "api-key", "toke
 _LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 DEFAULT_VLM_API_URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_VLM_MODEL = "google/gemma-4-31b-it"
+VLM_CACHE_VERSION = 2
 DEFAULT_VLM_PROMPT = (
     "You extract visual evidence for a document search index. Transcribe all visible text "
     "in this image exactly, in the language of the document: menus, buttons, form fields, "
@@ -349,7 +350,10 @@ class ParsingConfig(BaseModel):
     def config_hash(self) -> str:
         """Return a deterministic SHA-256 hex digest of the normalized parsing settings."""
         settings = self.model_dump(mode="json", exclude_none=True)
-        if self.image_mode != ImageProcessingMode.VLM:
+        if self.image_mode == ImageProcessingMode.VLM:
+            # Stored parse results may have used an older, less specific image cache.
+            settings["vlm_cache_version"] = VLM_CACHE_VERSION
+        else:
             settings = {k: v for k, v in settings.items() if not k.startswith("vlm_")}
         return _config_hash(settings)
 

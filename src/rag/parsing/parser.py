@@ -41,9 +41,11 @@ from docling_core.types.doc import (
 from PIL import Image
 from pydantic import AnyUrl, SecretStr
 
-from rag.core.config import ParsingConfig, secret_value
+from rag.core.config import VLM_CACHE_VERSION, ParsingConfig, secret_value
 from rag.core.logging import clamp_third_party_loggers
 from rag.parsing.schemas import (
+    OCR_FAILURE_REASON,
+    VLM_FAILURE_REASON,
     BlockType,
     ImageProcessingMode,
     ParsedBlock,
@@ -152,20 +154,26 @@ def _read_vlm_picture(
         block.visual_status = VisualStatus.SKIPPED_SIZE_LIMIT
         return "image_outside_vlm_size_bounds"
 
+    cache_path: Path | None = None
     try:
         image = _prepare_vlm_image(bitmap, config.vlm_max_image_dimension)
-        with BytesIO() as buf:
-            image.save(buf, format="PNG")
-            png_bytes = buf.getvalue()
+        if vlm_cache_dir is not None:
+            request_identity = (
+                VLM_CACHE_VERSION,
+                config.vlm_api_url,
+                config.vlm_model,
+                config.vlm_prompt,
+                config.vlm_max_tokens,
+            )
+            digest = hashlib.sha256(json.dumps(request_identity).encode("utf-8"))
+            with BytesIO() as buf:
+                image.save(buf, format="PNG")
+                digest.update(buf.getbuffer())
+            cache_path = vlm_cache_dir / f"{digest.hexdigest()}.json"
     except Exception:
         block.visual_status = VisualStatus.VLM_FAILED
-        return "vlm_request_failed"
+        return VLM_FAILURE_REASON
 
-    cache_path: Path | None = None
-    if vlm_cache_dir is not None:
-        key_material = (config.vlm_model + "\n" + config.vlm_prompt + "\n").encode("utf-8")
-        digest = hashlib.sha256(key_material + png_bytes).hexdigest()
-        cache_path = vlm_cache_dir / f"{digest}.json"
     cached = _load_vlm_cache(cache_path) if cache_path is not None else None
 
     if cached is not None:
@@ -190,7 +198,7 @@ def _read_vlm_picture(
             result = None
         if result is None or result.error or result.stop_reason == VlmStopReason.INFERENCE_ERROR:
             block.visual_status = VisualStatus.VLM_FAILED
-            return "vlm_request_failed"
+            return VLM_FAILURE_REASON
         text = result.text.strip()
         tokens = result.num_tokens
         if text.lower() == VLM_EMPTY_MARKER:
@@ -254,7 +262,7 @@ def _read_picture(
             )
         except Exception:
             block.visual_status = VisualStatus.OCR_FAILED
-            reason = "ocr_conversion_failed"
+            reason = OCR_FAILURE_REASON
         else:
             if block.raw_text:
                 block.visual_status = VisualStatus.OCR_EXTRACTED

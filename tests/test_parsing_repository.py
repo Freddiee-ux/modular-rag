@@ -169,12 +169,10 @@ def test_orm_models_register_tables_constraints_and_restrict_fks() -> None:
             assert len(index.name) <= 63, f"Index name too long: {index.name}"
 
     parsed_docs = Base.metadata.tables["parsed_documents"]
-    parsed_doc_uqs = {
-        c.name: tuple(col.name for col in c.columns)
-        for c in parsed_docs.constraints
-        if isinstance(c, UniqueConstraint)
-    }
-    assert parsed_doc_uqs["uq_parsed_documents_version_parser_config"] == (
+    parsed_doc_indexes = {idx.name: idx for idx in parsed_docs.indexes}
+    current_profile = parsed_doc_indexes["uq_parsed_documents_current_profile"]
+    assert current_profile.unique
+    assert tuple(col.name for col in current_profile.columns) == (
         "version_id",
         "parser_name",
         "parser_version",
@@ -182,10 +180,13 @@ def test_orm_models_register_tables_constraints_and_restrict_fks() -> None:
     )
     parsed_doc_checks = {c.name for c in parsed_docs.constraints if isinstance(c, CheckConstraint)}
     assert "ck_parsed_documents_duration_ms_non_negative" in parsed_doc_checks
-    assert {idx.name for idx in parsed_docs.indexes} == {
+    assert "WHERE is_current = true" in str(
+        CreateIndex(current_profile).compile(dialect=postgresql.dialect())
+    )
+    assert {
         "ix_parsed_documents_version_id",
         "ix_parsed_documents_status",
-    }
+    } <= parsed_doc_indexes.keys()
 
     parsed_blocks = Base.metadata.tables["parsed_blocks"]
     assert "metadata" in parsed_blocks.c

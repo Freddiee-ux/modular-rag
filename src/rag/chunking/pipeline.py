@@ -32,6 +32,7 @@ class ChunkItem:
     chunk_set_id: str | None = None
     chunk_ids: list[str] = field(default_factory=list)
     error: str | None = None
+    reason: str | None = None
 
 
 def chunk_dataset(
@@ -60,9 +61,13 @@ def chunk_dataset(
     config_hash = hashlib.sha256(json.dumps(parameters, sort_keys=True).encode()).hexdigest()
     dataset_id = config.dataset.id
     norm_version = config.normalization.rule_version
-    parser_version = get_parser_version()
-    parser_config_hash = config.parsing.config_hash()
-    quality_hash = config.normalization.config_hash()
+    preparation_profile = {
+        "parser_name": PARSER_NAME,
+        "parser_version": get_parser_version(),
+        "parser_config_hash": config.parsing.config_hash(),
+        "normalization_version": norm_version,
+        "quality_config_hash": config.normalization.config_hash(),
+    }
     sessions = create_session_factory(engine)
     with session_scope(sessions) as session:
         if session.get(Dataset, dataset_id) is None:
@@ -88,16 +93,11 @@ def chunk_dataset(
                         raise ValueError("Another writer is active for this dataset.")
                 repo = ParsingRepository(session)
                 eligible = repo.list_passed_versions(
-                    dataset_id,
-                    parser_name=PARSER_NAME,
-                    parser_version=parser_version,
-                    parser_config_hash=parser_config_hash,
-                    normalization_version=norm_version,
-                    quality_config_hash=quality_hash,
-                    version_id=target,
+                    dataset_id, version_id=target, **preparation_profile
                 )
                 if not eligible:
-                    items.append(ChunkItem(str(target), "ineligible"))
+                    reason = repo.chunk_ineligible_reason(dataset_id, target, **preparation_profile)
+                    items.append(ChunkItem(str(target), "ineligible", reason=reason))
                     continue
                 _, _, parsed = eligible[0]
                 chunk_set = session.scalar(
